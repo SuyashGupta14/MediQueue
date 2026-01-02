@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { ROLES, DEFAULT_ROLE } from '../utils/roles.js';
 
 const userSchema = new mongoose.Schema({
     username: {
@@ -17,11 +18,12 @@ const userSchema = new mongoose.Schema({
         required: [true, 'Please provide a password'],
         minlength: 6
     },
-    isVerified: {
-        type: Boolean,
-        default: false
+    role: {
+        type: String,
+        enum: Object.values(ROLES),
+        default: DEFAULT_ROLE
     },
-    isAdmin: {
+    isVerified: {
         type: Boolean,
         default: false
     },

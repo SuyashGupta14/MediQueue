@@ -26,6 +26,13 @@
 - Accurate wait time estimates
 - Doctor availability scheduling
 
+### Role-Based Access Control
+The application implements comprehensive role-based access control with four distinct user roles:
+- **ADMIN**: System administration and user management
+- **RECEPTIONIST**: Patient check-in and queue management
+- **DOCTOR**: Medical consultations and patient records
+- **PATIENT**: Appointment booking and status tracking (read-only)
+
 ### Vision
 Transform healthcare delivery by creating seamless, efficient systems with zero waiting anxiety and minimal waste, powered by intelligent technology.
 
@@ -80,9 +87,9 @@ Vite HMR            - Hot Module Replacement
 │                         SERVER SIDE                              │
 │  ┌───────────────────────────────────────────────────────────┐  │
 │  │  Express Server (Port 5000)                               │  │
-│  │  ├─ Routes (Authentication, User management)             │  │
+│  │  ├─ Routes (Auth, Admin, Receptionist, Doctor, Patient)     │  │
 │  │  ├─ Controllers (Business logic)                         │  │
-│  │  ├─ Middlewares (Auth verification, CORS)                │  │
+│  │  ├─ Middlewares (Auth, Role-based authorization, CORS)     │  │
 │  │  └─ Models (User schema)                                 │  │
 │  └───────────────────────────────────────────────────────────┘  │
 └─────────────────────────────────────────────────────────────────┘
@@ -91,7 +98,7 @@ Vite HMR            - Hot Module Replacement
 │                    DATABASE LAYER                                │
 │  ┌───────────────────────────────────────────────────────────┐  │
 │  │  MongoDB (Cloud/Local)                                    │  │
-│  │  └─ Collections: users                                    │  │
+│  │  └─ Collections: users (with role-based fields)          │  │
 │  └───────────────────────────────────────────────────────────┘  │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -112,7 +119,13 @@ MediQ/
 │   │   │   ├── UpdateProfile.jsx # Profile details (protected)
 │   │   │   ├── ProtectedRoute.jsx # Route guard component
 │   │   │   ├── Profile.jsx     # Legacy profile (deprecated)
-│   │   │   └── ProfileDetails.jsx # Legacy details (deprecated)
+│   │   │   ├── ProfileDetails.jsx # Legacy details (deprecated)
+│   │   │   ├── AdminDashboard.jsx    # Admin dashboard (role-protected)
+│   │   │   ├── ReceptionistDashboard.jsx # Receptionist dashboard (role-protected)
+│   │   │   ├── DoctorDashboard.jsx    # Doctor dashboard (role-protected)
+│   │   │   └── PatientDashboard.jsx   # Patient dashboard (role-protected)
+│   │   ├── contexts/
+│   │   │   └── UserContext.jsx       # User state management
 │   │   ├── App.jsx             # Main app component with routing
 │   │   ├── main.jsx            # React entry point
 │   │   └── index.css           # Global styles
@@ -133,11 +146,18 @@ MediQ/
 │   │   │       ├── logoutController.js
 │   │   │       └── getUserController.js
 │   │   ├── middlewares/
-│   │   │   └── auth.js         # JWT verification middleware
+│   │   │   ├── auth.js         # JWT verification middleware
+│   │   │   └── roleAuth.js     # Role-based authorization middleware
 │   │   ├── models/
 │   │   │   └── userModel.js    # User schema definition
 │   │   ├── routes/
-│   │   │   └── authRoutes.js   # Authentication routes
+│   │   │   ├── authRoutes.js   # Authentication routes
+│   │   │   ├── adminRoutes.js  # Admin-only routes
+│   │   │   ├── receptionistRoutes.js # Receptionist-only routes
+│   │   │   ├── doctorRoutes.js # Doctor-only routes
+│   │   │   └── patientRoutes.js # Patient-only routes
+│   │   ├── utils/
+│   │   │   └── roles.js        # Role definitions and constants
 │   │   └── index.js            # Server entry point
 │   ├── .env                    # Environment variables
 │   └── package.json            # Backend dependencies
@@ -418,6 +438,70 @@ Response (200):
 Clears Cookie: token
 ```
 
+#### 5. **Admin Dashboard** 🔒 (ADMIN only)
+```http
+GET /admin/dashboard
+Cookie: token=<jwt_token>
+
+Response (200):
+{
+  "success": true,
+  "message": "Welcome to Admin Dashboard",
+  "data": {
+    "role": "ADMIN",
+    "features": ["Manage Users", "System Settings", "Reports"]
+  }
+}
+```
+
+#### 6. **Receptionist Dashboard** 🔒 (RECEPTIONIST only)
+```http
+GET /receptionist/dashboard
+Cookie: token=<jwt_token>
+
+Response (200):
+{
+  "success": true,
+  "message": "Welcome to Receptionist Dashboard",
+  "data": {
+    "role": "RECEPTIONIST",
+    "features": ["Manage Appointments", "Patient Check-in", "Queue Management"]
+  }
+}
+```
+
+#### 7. **Doctor Dashboard** 🔒 (DOCTOR only)
+```http
+GET /doctor/dashboard
+Cookie: token=<jwt_token>
+
+Response (200):
+{
+  "success": true,
+  "message": "Welcome to Doctor Dashboard",
+  "data": {
+    "role": "DOCTOR",
+    "features": ["View Patients", "Medical Records", "Consultations"]
+  }
+}
+```
+
+#### 8. **Patient Dashboard** 🔒 (PATIENT only)
+```http
+GET /patient/dashboard
+Cookie: token=<jwt_token>
+
+Response (200):
+{
+  "success": true,
+  "message": "Welcome to Patient Dashboard",
+  "data": {
+    "role": "PATIENT",
+    "features": ["View Appointments", "Medical History", "Profile"]
+  }
+}
+```
+
 ---
 
 ## 🔐 Authentication Flow
@@ -449,7 +533,8 @@ Clears Cookie: token
    │  {
    │    id: user._id,
    │    email: user.email,
-   │    username: user.username
+   │    username: user.username,
+   │    role: user.role
    │  }
    ├─ Sign with TOKEN_SECRET
    ├─ Set expiry: 24 hours
@@ -497,6 +582,44 @@ Clears Cookie: token
    - Only allows requests from `http://localhost:5173`
    - Credentials enabled for cookies
 
+### Role-Based Access Control
+
+The application implements comprehensive RBAC (Role-Based Access Control) with four user roles:
+
+#### User Roles
+- **ADMIN**: Full system access, user management, system settings
+- **RECEPTIONIST**: Queue management, patient check-in, appointment scheduling
+- **DOCTOR**: Medical consultations, patient records, treatment management
+- **PATIENT**: Read-only access to personal appointments and medical history
+
+#### Authorization Flow
+```
+┌─────────────────┐
+│ Role Check      │
+└──────┬──────────┘
+       │
+       ▼
+1. Route protected with authorizeRoles(['ADMIN'])
+2. Middleware extracts user.role from JWT
+3. Check if user.role in allowedRoles array
+4. If authorized:
+   └─ Allow access to route
+5. If unauthorized:
+   └─ Return 403 Forbidden
+```
+
+#### Route Protection Examples
+```javascript
+// Admin only routes
+app.use('/api/admin', verifyToken, authorizeRoles('ADMIN'));
+
+// Multiple roles allowed
+app.use('/api/reports', verifyToken, authorizeRoles('ADMIN', 'DOCTOR'));
+
+// Patient read-only access
+app.use('/api/patient', verifyToken, authorizeRoles('PATIENT'));
+```
+
 ---
 
 ## ✨ Features Implemented
@@ -533,10 +656,16 @@ Clears Cookie: token
   - User avatar with first letter
   - Logout redirects to home page
 
+- ✅ **Role-Based Dashboards**
+  - **AdminDashboard** (`/admin/dashboard`) - System management interface
+  - **ReceptionistDashboard** (`/receptionist/dashboard`) - Queue management interface
+  - **DoctorDashboard** (`/doctor/dashboard`) - Medical consultation interface
+  - **PatientDashboard** (`/patient/dashboard`) - Appointment tracking interface
+
 - ✅ **Profile Details** (`/profile`)
   - Display user information
   - Account status (verified/unverified)
-  - Admin role indicator
+  - Role indicator (Admin/Receptionist/Doctor/Patient)
   - Account actions (change password, settings, logout)
 
 #### Components
@@ -545,6 +674,16 @@ Clears Cookie: token
   - Verifies authentication
   - Shows loading state
   - Redirects to login if unauthorized
+
+- ✅ **RoleBasedRoute**
+  - Guards role-specific routes
+  - Checks user role permissions
+  - Redirects unauthorized users to appropriate dashboard
+
+- ✅ **UserContext**
+  - Global user state management
+  - Authentication status tracking
+  - Role-based navigation logic
 
 - ✅ **404 Handling**
   - Catch-all route for invalid URLs
@@ -560,12 +699,23 @@ Clears Cookie: token
 - ✅ Protected route middleware
 - ✅ Password hashing with bcrypt
 
+#### Role-Based Access Control
+- ✅ **Role Definitions**: ADMIN, RECEPTIONIST, DOCTOR, PATIENT
+- ✅ **User Model Extension**: Added `role` field with enum validation
+- ✅ **Role Authorization Middleware**: `authorizeRoles(...allowedRoles)`
+- ✅ **Role-Specific Routes**:
+  - `/api/admin/*` - ADMIN only
+  - `/api/receptionist/*` - RECEPTIONIST only
+  - `/api/doctor/*` - DOCTOR only
+  - `/api/patient/*` - PATIENT only (read-only)
+
 #### Database
 - ✅ MongoDB connection
 - ✅ User model with schema validation
+- ✅ Role-based user management
 - ✅ Fields for future features:
   - `isVerified` - Email verification
-  - `isAdmin` - Role-based access
+  - `role` - User role (ADMIN/RECEPTIONIST/DOCTOR/PATIENT)
   - `verifyToken` - Email verification
   - `forgotPasswordToken` - Password reset
 
@@ -575,6 +725,7 @@ Clears Cookie: token
 - ✅ CORS configuration
 - ✅ Cookie-based auth
 - ✅ Validation middleware
+- ✅ Role-based route protection
 
 ---
 
@@ -650,7 +801,7 @@ Sizes:           text-sm, text-base, text-lg, text-xl, text-3xl
 - [ ] Appointment booking system
 - [ ] Doctor availability schedules
 - [ ] Multi-channel notifications (Email, SMS, WhatsApp)
-- [ ] Admin dashboard with analytics
+- [x] Role-based dashboards (Admin, Receptionist, Doctor, Patient)
 - [ ] Patient history tracking
 - [ ] QR code token generation
 - [ ] Payment integration
@@ -659,7 +810,7 @@ Sizes:           text-sm, text-base, text-lg, text-xl, text-3xl
 ### Technical Improvements
 - [ ] Email verification system
 - [ ] Password reset functionality
-- [ ] Role-based access control (RBAC)
+- [x] Role-based access control (RBAC)
 - [ ] Rate limiting
 - [ ] Input sanitization
 - [ ] Request logging

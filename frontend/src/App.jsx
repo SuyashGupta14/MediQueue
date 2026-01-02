@@ -8,6 +8,11 @@ import UpdateProfile from './components/UpdateProfile';
 import Profile from './components/Profile';
 import ProfileDetails from './components/ProfileDetails';
 import ProtectedRoute from './components/ProtectedRoute';
+import RoleBasedRoute from './components/RoleBasedRoute';
+import AdminDashboard from './components/AdminDashboard';
+import ReceptionistDashboard from './components/ReceptionistDashboard';
+import DoctorDashboard from './components/DoctorDashboard';
+import PatientDashboard from './components/PatientDashboard';
 
 function App() {
   return (
@@ -37,6 +42,39 @@ function App() {
           <ProtectedRoute>
             <ProfileDetails />
           </ProtectedRoute>
+        }
+      />
+      {/* Role-based dashboard routes */}
+      <Route
+        path="/admin/dashboard"
+        element={
+          <RoleBasedRoute allowedRoles={['ADMIN']}>
+            <AdminDashboard />
+          </RoleBasedRoute>
+        }
+      />
+      <Route
+        path="/receptionist/dashboard"
+        element={
+          <RoleBasedRoute allowedRoles={['RECEPTIONIST']}>
+            <ReceptionistDashboard />
+          </RoleBasedRoute>
+        }
+      />
+      <Route
+        path="/doctor/dashboard"
+        element={
+          <RoleBasedRoute allowedRoles={['DOCTOR']}>
+            <DoctorDashboard />
+          </RoleBasedRoute>
+        }
+      />
+      <Route
+        path="/patient/dashboard"
+        element={
+          <RoleBasedRoute allowedRoles={['PATIENT']}>
+            <PatientDashboard />
+          </RoleBasedRoute>
         }
       />
       {/* Catch-all route for invalid URLs - redirect to home */}

@@ -4,12 +4,15 @@ import App from './App.jsx';
 import './index.css';
 import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import { UserProvider } from './contexts/UserContext.jsx';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
-      <Toaster position="top-center" />
+      <UserProvider>
+        <App />
+        <Toaster position="top-center" />
+      </UserProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

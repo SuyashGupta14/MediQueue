@@ -2,53 +2,41 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { useUser } from "../contexts/UserContext";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
 export default function Dashboard() {
     const navigate = useNavigate();
+    const { user, logout } = useUser();
     const [showDropdown, setShowDropdown] = useState(false);
-    const [userData, setUserData] = useState(null);
-    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetchUserData();
-    }, []);
-
-    const fetchUserData = async () => {
-        try {
-            const response = await axios.get(`${API_URL}/users/me`, {
-                withCredentials: true
-            });
-            setUserData(response.data.data);
-        } catch (error) {
-            console.log("Error fetching user data:", error);
-            toast.error("Failed to load user data");
-        } finally {
-            setLoading(false);
+        if (user) {
+            // Redirect to role-based dashboard
+            switch (user.role) {
+                case 'ADMIN':
+                    navigate('/admin/dashboard');
+                    break;
+                case 'RECEPTIONIST':
+                    navigate('/receptionist/dashboard');
+                    break;
+                case 'DOCTOR':
+                    navigate('/doctor/dashboard');
+                    break;
+                case 'PATIENT':
+                default:
+                    navigate('/patient/dashboard');
+                    break;
+            }
         }
-    };
+    }, [user, navigate]);
 
     const handleLogout = async () => {
-        try {
-            await axios.get(`${API_URL}/users/logout`, {
-                withCredentials: true
-            });
-            toast.success("Logout Successful");
-            navigate('/');
-        } catch (error) {
-            console.log("Logout failed", error.message);
-            toast.error("Logout failed");
-        }
+        await logout(); // This handles the API call and clearing user
+        toast.success("Logout Successful");
+        navigate('/');
     };
-
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center min-h-screen">
-                <div className="text-xl">Loading...</div>
-            </div>
-        );
-    }
 
     return (
         <div className="min-h-screen bg-gray-50">
@@ -81,7 +69,7 @@ export default function Dashboard() {
                                 className="flex items-center space-x-3 focus:outline-none"
                             >
                                 <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-semibold">
-                                    {userData?.username?.charAt(0).toUpperCase() || 'U'}
+                                    {user?.username?.charAt(0).toUpperCase() || 'U'}
                                 </div>
                                 <svg
                                     className={`w-5 h-5 text-gray-600 transition-transform ${showDropdown ? 'rotate-180' : ''}`}
@@ -97,8 +85,8 @@ export default function Dashboard() {
                             {showDropdown && (
                                 <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-2 z-50">
                                     <div className="px-4 py-3 border-b border-gray-200">
-                                        <p className="text-sm font-semibold text-gray-900">{userData?.username}</p>
-                                        <p className="text-sm text-gray-500 truncate">{userData?.email}</p>
+                                        <p className="text-sm font-semibold text-gray-900">{user?.username}</p>
+                                        <p className="text-sm text-gray-500 truncate">{user?.email}</p>
                                     </div>
                                     <Link
                                         to="/profile"

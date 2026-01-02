@@ -1,0 +1,24 @@
+import express from 'express';
+import { verifyToken } from '../middlewares/auth.js';
+import { authorizeRoles } from '../middlewares/roleAuth.js';
+import { ROLES } from '../utils/roles.js';
+
+const router = express.Router();
+
+// All admin routes require authentication and ADMIN role
+router.use(verifyToken);
+router.use(authorizeRoles(ROLES.ADMIN));
+
+// Sample admin route
+router.get('/dashboard', (req, res) => {
+    res.status(200).json({
+        success: true,
+        message: 'Welcome to Admin Dashboard',
+        data: {
+            role: req.user.role,
+            features: ['Manage Users', 'System Settings', 'Reports']
+        }
+    });
+});
+
+export default router;

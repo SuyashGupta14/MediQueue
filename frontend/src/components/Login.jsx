@@ -3,11 +3,13 @@ import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
+import { useUser } from "../contexts/UserContext";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
 export default function Login() {
     const navigate = useNavigate();
+    const { login } = useUser();
     const [user, setUser] = useState({
         email: "",
         password: "",
@@ -32,7 +34,27 @@ export default function Login() {
             });
             console.log("Login successful", response.data);
             toast.success("Login Successful");
-            navigate('/dashboard');
+
+            // Set user in context
+            login(response.data.user);
+
+            // Navigate based on role
+            const role = response.data.user.role;
+            switch (role) {
+                case 'ADMIN':
+                    navigate('/admin/dashboard');
+                    break;
+                case 'RECEPTIONIST':
+                    navigate('/receptionist/dashboard');
+                    break;
+                case 'DOCTOR':
+                    navigate('/doctor/dashboard');
+                    break;
+                case 'PATIENT':
+                default:
+                    navigate('/patient/dashboard');
+                    break;
+            }
         }
         catch (error) {
             console.log("Login failed", error.message);

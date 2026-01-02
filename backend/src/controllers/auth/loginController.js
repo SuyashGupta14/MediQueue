@@ -36,7 +36,8 @@ export const login = async (req, res) => {
         const tokenData = {
             id: user._id,
             email: user.email,
-            username: user.username
+            username: user.username,
+            role: user.role
         };
 
         const token = jwt.sign(tokenData, process.env.TOKEN_SECRET, {
@@ -56,7 +57,8 @@ export const login = async (req, res) => {
             user: {
                 id: user._id,
                 username: user.username,
-                email: user.email
+                email: user.email,
+                role: user.role
             }
         });
 
