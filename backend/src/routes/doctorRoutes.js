@@ -1,0 +1,24 @@
+import express from 'express';
+import { verifyToken } from '../middlewares/auth.js';
+import { authorizeRoles } from '../middlewares/roleAuth.js';
+import { ROLES } from '../utils/roles.js';
+
+const router = express.Router();
+
+// All doctor routes require authentication and DOCTOR role
+router.use(verifyToken);
+router.use(authorizeRoles(ROLES.DOCTOR));
+
+// Sample doctor route
+router.get('/dashboard', (req, res) => {
+    res.status(200).json({
+        success: true,
+        message: 'Welcome to Doctor Dashboard',
+        data: {
+            role: req.user.role,
+            features: ['View Patients', 'Medical Records', 'Consultations']
+        }
+    });
+});
+
+export default router;
