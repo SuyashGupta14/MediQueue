@@ -1,0 +1,135 @@
+import mongoose from 'mongoose';
+import Token, { TOKEN_STATUS } from '../../models/tokenModel.js';
+
+/**
+ * End Consultation Flow:
+ * 1. Mark current token as COMPLETED
+ * 2. Move next WAITING token to IN_PROGRESS
+ * 3. Use MongoDB transaction to ensure atomicity
+ * 4. Prevent race conditions (double clicks, concurrent requests)
+ */
+export const endConsultation = async (req, res) => {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+        const { tokenId } = req.params;
+        const doctorId = req.user.id; // From JWT token set by auth middleware
+
+        // Validation: Check if tokenId is valid MongoDB ObjectId
+        if (!mongoose.Types.ObjectId.isValid(tokenId)) {
+            await session.abortTransaction();
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid token ID format'
+            });
+        }
+
+        // Step 1: Fetch the current token
+        const currentToken = await Token.findById(tokenId).session(session);
+
+        if (!currentToken) {
+            await session.abortTransaction();
+            return res.status(404).json({
+                success: false,
+                message: 'Token not found'
+            });
+        }
+
+        // Security: Verify that the token belongs to the requesting doctor
+        if (currentToken.doctorId.toString() !== doctorId) {
+            await session.abortTransaction();
+            return res.status(403).json({
+                success: false,
+                message: 'You can only end consultations for your own tokens'
+            });
+        }
+
+        // Security: Verify the token is actually IN_PROGRESS before marking as completed
+        if (currentToken.status !== TOKEN_STATUS.IN_PROGRESS) {
+            await session.abortTransaction();
+            return res.status(400).json({
+                success: false,
+                message: `Token status is ${currentToken.status}. Only IN_PROGRESS tokens can be completed.`
+            });
+        }
+
+        // Step 2: Mark the current token as COMPLETED
+        const completedToken = await Token.findByIdAndUpdate(
+            tokenId,
+            {
+                status: TOKEN_STATUS.COMPLETED,
+                actualEndTime: new Date()
+            },
+            { new: true, session }
+        );
+
+        // Step 3: Find the next WAITING token for this doctor (FIFO - earliest created)
+        const nextToken = await Token.findOne({
+            doctorId: new mongoose.Types.ObjectId(doctorId),
+            status: TOKEN_STATUS.WAITING,
+            tokenDate: currentToken.tokenDate
+        })
+            .sort({ createdAt: 1 }) // FIFO: earliest created token first
+            .session(session);
+
+        // Step 4: If a next token exists, move it to IN_PROGRESS
+        if (nextToken) {
+            await Token.findByIdAndUpdate(
+                nextToken._id,
+                {
+                    status: TOKEN_STATUS.IN_PROGRESS,
+                    actualStartTime: new Date()
+                },
+                { session }
+            );
+        }
+
+        // Commit the transaction
+        await session.commitTransaction();
+
+        // Success Response
+        return res.status(200).json({
+            success: true,
+            message: 'Consultation ended successfully',
+            data: {
+                completedToken: {
+                    tokenId: completedToken._id,
+                    tokenNumber: completedToken.tokenNumber,
+                    status: completedToken.status,
+                    actualEndTime: completedToken.actualEndTime
+                },
+                nextToken: nextToken
+                    ? {
+                        tokenId: nextToken._id,
+                        tokenNumber: nextToken.tokenNumber,
+                        patientId: nextToken.patientId,
+                        status: TOKEN_STATUS.IN_PROGRESS,
+                        actualStartTime: nextToken.actualStartTime
+                      }
+                    : null,
+                queueInfo: {
+                    message: nextToken
+                        ? `Patient ${nextToken.tokenNumber} moved to consultation`
+                        : 'Queue is now empty'
+                }
+            }
+        });
+
+    } catch (error) {
+        // Abort transaction on any error
+        await session.abortTransaction();
+
+        console.error('Error ending consultation:', error);
+
+        return res.status(500).json({
+            success: false,
+            message: 'An error occurred while ending the consultation',
+            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+        });
+
+    } finally {
+        // Always end the session
+        session.endSession();
+    }
+};
