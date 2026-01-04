@@ -2,6 +2,7 @@ import express from 'express';
 import { verifyToken } from '../middlewares/auth.js';
 import { authorizeRoles } from '../middlewares/roleAuth.js';
 import { ROLES } from '../utils/roles.js';
+import { startConsultation } from '../controllers/tokens/startConsultationController.js';
 import { endConsultation } from '../controllers/tokens/endConsultationController.js';
 
 const router = express.Router();
@@ -23,6 +24,9 @@ router.get('/dashboard', (req, res) => {
 });
 
 // Queue Management Routes
+// Start consultation: Mark token as IN_PROGRESS and set actualStartTime
+router.post('/tokens/:tokenId/start', startConsultation);
+
 // End consultation: Mark current token as COMPLETED and promote next WAITING token
 router.post('/tokens/:tokenId/end', endConsultation);
 
