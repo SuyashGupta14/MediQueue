@@ -2,6 +2,7 @@ import express from 'express';
 import { verifyToken } from '../middlewares/auth.js';
 import { authorizeRoles } from '../middlewares/roleAuth.js';
 import { ROLES } from '../utils/roles.js';
+import { getPatientMyToken } from '../controllers/queue/patientQueueController.js';
 
 const router = express.Router();
 
@@ -20,5 +21,9 @@ router.get('/dashboard', (req, res) => {
         }
     });
 });
+
+// Queue View Routes (Read-only)
+// Get patient's active token for today and queue position
+router.get('/my-token', getPatientMyToken);
 
 export default router;

@@ -4,6 +4,7 @@ import { authorizeRoles } from '../middlewares/roleAuth.js';
 import { ROLES } from '../utils/roles.js';
 import { startConsultation } from '../controllers/tokens/startConsultationController.js';
 import { endConsultation } from '../controllers/tokens/endConsultationController.js';
+import { getDoctorQueueToday } from '../controllers/queue/doctorQueueController.js';
 
 const router = express.Router();
 
@@ -22,6 +23,10 @@ router.get('/dashboard', (req, res) => {
         }
     });
 });
+
+// Queue View Routes (Read-only)
+// Get today's queue: in-progress, waiting, and completed tokens
+router.get('/queue/today', getDoctorQueueToday);
 
 // Queue Management Routes
 // Start consultation: Mark token as IN_PROGRESS and set actualStartTime
