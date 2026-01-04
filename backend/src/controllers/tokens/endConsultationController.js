@@ -1,12 +1,20 @@
 import mongoose from "mongoose";
 import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
+import User from "../../models/userModel.js";
+import {
+  calculateConsultationDuration,
+  calculateNewAverage,
+  recalculateExpectedTimesForWaitingTokens,
+} from "../../utils/queueTimeCalculator.js";
 
 /**
  * End Consultation Flow:
  * 1. Mark current token as COMPLETED
- * 2. Move next WAITING token to IN_PROGRESS
- * 3. Use MongoDB transaction to ensure atomicity
- * 4. Prevent race conditions (double clicks, concurrent requests)
+ * 2. Calculate consultation duration and update doctor's average
+ * 3. Recalculate expected times for all WAITING tokens
+ * 4. Move next WAITING token to IN_PROGRESS
+ * 5. Use MongoDB transaction to ensure atomicity
+ * 6. Prevent race conditions (double clicks, concurrent requests)
  */
 export const endConsultation = async (req, res) => {
   const session = await mongoose.startSession();
@@ -68,17 +76,55 @@ export const endConsultation = async (req, res) => {
       });
     }
 
-    // Step 2: Mark the current token as COMPLETED
+    // Step 2: Mark the current token as COMPLETED with end time
+    const endTime = new Date();
     const completedToken = await Token.findByIdAndUpdate(
       tokenId,
       {
         status: TOKEN_STATUS.COMPLETED,
-        actualEndTime: new Date(),
+        actualEndTime: endTime,
       },
       { new: true, session }
     );
 
-    // Step 3: Find the next WAITING token for this doctor (FIFO - earliest created)
+    if (!completedToken.actualStartTime) {
+      throw new Error("Token has no actualStartTime");
+    }
+
+    // Step 3: Calculate consultation duration and update doctor's metrics
+    const durationMinutes = calculateConsultationDuration(
+      completedToken.actualStartTime,
+      endTime
+    );
+
+    // Fetch doctor to get current metrics
+    const doctor = await User.findById(doctorId).session(session);
+
+    const newAverage = calculateNewAverage(
+      doctor.averageConsultationMinutes,
+      doctor.totalConsultations,
+      durationMinutes
+    );
+
+    // Update doctor's consultation metrics
+    await User.findByIdAndUpdate(
+      doctorId,
+      {
+        averageConsultationMinutes: newAverage,
+        totalConsultations: doctor.totalConsultations + 1,
+      },
+      { session }
+    );
+
+    // Step 4: Recalculate expected times for all WAITING tokens
+    await recalculateExpectedTimesForWaitingTokens(
+      doctorId,
+      currentToken.tokenDate,
+      newAverage,
+      session
+    );
+
+    // Step 5: Find the next WAITING token for this doctor (FIFO - earliest created)
     const nextToken = await Token.findOne({
       doctorId: new mongoose.Types.ObjectId(doctorId),
       status: TOKEN_STATUS.WAITING,
@@ -89,7 +135,7 @@ export const endConsultation = async (req, res) => {
       .sort({ createdAt: 1 })
       .session(session);
 
-    // Step 4: If a next token exists, move it to IN_PROGRESS
+    // Step 6: If a next token exists, move it to IN_PROGRESS
     let startTime = null;
 
     if (nextToken) {
@@ -118,6 +164,11 @@ export const endConsultation = async (req, res) => {
           tokenNumber: completedToken.tokenNumber,
           status: completedToken.status,
           actualEndTime: completedToken.actualEndTime,
+          durationMinutes: durationMinutes,
+        },
+        doctorMetrics: {
+          averageConsultationMinutes: Number(newAverage.toFixed(2)),
+          totalConsultations: doctor.totalConsultations + 1,
         },
         nextToken: nextToken
           ? {

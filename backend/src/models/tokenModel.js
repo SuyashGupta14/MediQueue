@@ -55,6 +55,16 @@ const tokenSchema = new mongoose.Schema({
         default: null
     },
 
+    // Expected times (calculated based on queue position and doctor's average time)
+    expectedWaitMinutes: {
+        type: Number,
+        default: null
+    },
+    expectedStartTime: {
+        type: Date,
+        default: null
+    },
+
     // Additional metadata
     cancelReason: {
         type: String,
