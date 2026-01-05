@@ -2,6 +2,9 @@ import express from 'express';
 import { verifyToken } from '../middlewares/auth.js';
 import { authorizeRoles } from '../middlewares/roleAuth.js';
 import { ROLES } from '../utils/roles.js';
+import { createToken } from '../controllers/tokens/createTokenController.js';
+import { cancelToken } from '../controllers/tokens/cancelTokenController.js';
+import { getReceptionistQueue } from '../controllers/queue/receptionistQueueController.js';
 
 const router = express.Router();
 
@@ -20,5 +23,16 @@ router.get('/dashboard', (req, res) => {
         }
     });
 });
+
+// Queue View Routes (Read-only)
+// Get full queue for a specific doctor and date: grouped by status
+router.get('/queue', getReceptionistQueue);
+
+// Token Management Routes
+// Create token: Add patient to doctor's queue
+router.post('/tokens', createToken);
+
+// Cancel token: Receptionist can cancel any WAITING token
+router.patch('/tokens/:tokenId/cancel', cancelToken);
 
 export default router;

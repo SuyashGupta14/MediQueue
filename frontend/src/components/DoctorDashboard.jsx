@@ -1,8 +1,38 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useUser } from '../contexts/UserContext';
+import QueueDisplay from './QueueDisplay';
+import axios from '../utils/axios';
 
 export default function DoctorDashboard() {
     const { user } = useUser();
+    const [tokens, setTokens] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    const fetchQueue = async () => {
+        try {
+            const response = await axios.get('/api/doctor/queue/today');
+            if (response.data.success) {
+                setTokens(response.data.data.tokens || []);
+            }
+        } catch (error) {
+            console.error('Failed to fetch queue:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchQueue();
+        // Refresh queue every 30 seconds
+        const interval = setInterval(fetchQueue, 30000);
+        return () => clearInterval(interval);
+    }, []);
+
+    const handleTokenCancelled = (tokenId) => {
+        setTokens(tokens.filter(t => t._id !== tokenId));
+        // Refresh to get recalculated times
+        fetchQueue();
+    };
 
     return (
         <div className="min-h-screen bg-gray-50 p-8">
@@ -16,44 +46,14 @@ export default function DoctorDashboard() {
                     </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 gap-6">
                     <div className="bg-white rounded-lg shadow-md p-6">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4">
-                            View Patients
-                        </h2>
-                        <p className="text-gray-600">
-                            Access patient information and history.
-                        </p>
-                        {/* Placeholder for future functionality */}
-                        <div className="mt-4 p-4 bg-gray-100 rounded">
-                            Feature coming soon...
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-lg shadow-md p-6">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4">
-                            Medical Records
-                        </h2>
-                        <p className="text-gray-600">
-                            Update and review medical records.
-                        </p>
-                        {/* Placeholder for future functionality */}
-                        <div className="mt-4 p-4 bg-gray-100 rounded">
-                            Feature coming soon...
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-lg shadow-md p-6">
-                        <h2 className="text-xl font-semibold text-gray-900 mb-4">
-                            Consultations
-                        </h2>
-                        <p className="text-gray-600">
-                            Manage patient consultations and notes.
-                        </p>
-                        {/* Placeholder for future functionality */}
-                        <div className="mt-4 p-4 bg-gray-100 rounded">
-                            Feature coming soon...
-                        </div>
+                        <QueueDisplay 
+                            tokens={tokens}
+                            role="doctor"
+                            userId={user?._id}
+                            onTokenCancelled={handleTokenCancelled}
+                        />
                     </div>
                 </div>
             </div>

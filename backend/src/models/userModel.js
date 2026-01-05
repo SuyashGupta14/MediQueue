@@ -30,7 +30,18 @@ const userSchema = new mongoose.Schema({
     forgotPasswordToken: String,
     forgotPasswordTokenExpiry: Date,
     verifyToken: String,
-    verifyTokenExpiry: Date
+    verifyTokenExpiry: Date,
+    // Consultation metrics (for doctors)
+    averageConsultationMinutes: {
+        type: Number,
+        default: 10,
+        min: 0
+    },
+    totalConsultations: {
+        type: Number,
+        default: 0,
+        min: 0
+    }
 }, {
     timestamps: true
 });
