@@ -2,6 +2,7 @@ import express from 'express';
 import { verifyToken } from '../middlewares/auth.js';
 import { authorizeRoles } from '../middlewares/roleAuth.js';
 import { ROLES } from '../utils/roles.js';
+import { cancelToken } from '../controllers/tokens/cancelTokenController.js';
 import { getPatientMyToken } from '../controllers/queue/patientQueueController.js';
 
 const router = express.Router();
@@ -25,5 +26,9 @@ router.get('/dashboard', (req, res) => {
 // Queue View Routes (Read-only)
 // Get patient's active token for today and queue position
 router.get('/my-token', getPatientMyToken);
+
+// Token Management Routes
+// Cancel token: Patient can cancel only their own WAITING token
+router.patch('/tokens/:tokenId/cancel', cancelToken);
 
 export default router;

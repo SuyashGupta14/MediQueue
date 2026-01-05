@@ -4,6 +4,7 @@ import { authorizeRoles } from '../middlewares/roleAuth.js';
 import { ROLES } from '../utils/roles.js';
 import { startConsultation } from '../controllers/tokens/startConsultationController.js';
 import { endConsultation } from '../controllers/tokens/endConsultationController.js';
+import { cancelToken } from '../controllers/tokens/cancelTokenController.js';
 import { getDoctorQueueToday } from '../controllers/queue/doctorQueueController.js';
 
 const router = express.Router();
@@ -34,5 +35,8 @@ router.post('/tokens/:tokenId/start', startConsultation);
 
 // End consultation: Mark current token as COMPLETED and promote next WAITING token
 router.post('/tokens/:tokenId/end', endConsultation);
+
+// Cancel token: Mark WAITING token as CANCELLED and recalculate queue times
+router.patch('/tokens/:tokenId/cancel', cancelToken);
 
 export default router;

@@ -82,6 +82,12 @@ export const createToken = async (req, res) => {
           "The specified patient ID does not belong to a user with PATIENT role",
       });
     }
+     const today = new Date();
+    const tokenDate = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate()
+    );
     const existingToken = await Token.findOne({
       doctorId: new mongoose.Types.ObjectId(doctorId),
       patientId: new mongoose.Types.ObjectId(patientId),
@@ -97,12 +103,7 @@ export const createToken = async (req, res) => {
     }
 
     // Step 3: Normalize tokenDate to today (start of day)
-    const today = new Date();
-    const tokenDate = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate()
-    );
+   
 
     // Step 4: Generate next tokenNumber for this doctor for today
     // Find the highest tokenNumber for this doctor on this date
