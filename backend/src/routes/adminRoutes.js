@@ -3,6 +3,7 @@ import { verifyToken } from '../middlewares/auth.js';
 import { authorizeRoles } from '../middlewares/roleAuth.js';
 import { ROLES } from '../utils/roles.js';
 import { createToken } from '../controllers/tokens/createTokenController.js';
+import { getUsersByRole } from '../controllers/users/getUsersByRoleController.js';
 
 const router = express.Router();
 
@@ -21,6 +22,10 @@ router.get('/dashboard', (req, res) => {
         }
     });
 });
+
+// User Management Routes
+// Get users by role (admins can get any role)
+router.get('/users', getUsersByRole);
 
 // Token Management Routes
 // Create token: Add patient to doctor's queue

@@ -5,6 +5,7 @@ import { ROLES } from '../utils/roles.js';
 import { createToken } from '../controllers/tokens/createTokenController.js';
 import { cancelToken } from '../controllers/tokens/cancelTokenController.js';
 import { getReceptionistQueue } from '../controllers/queue/receptionistQueueController.js';
+import { getUsersByRole } from '../controllers/users/getUsersByRoleController.js';
 
 const router = express.Router();
 
@@ -23,6 +24,10 @@ router.get('/dashboard', (req, res) => {
         }
     });
 });
+
+// User Management Routes
+// Get users by role (receptionists can get doctors and patients)
+router.get('/users', getUsersByRole);
 
 // Queue View Routes (Read-only)
 // Get full queue for a specific doctor and date: grouped by status

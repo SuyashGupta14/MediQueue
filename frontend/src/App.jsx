@@ -1,86 +1,71 @@
+// src/App.jsx
+
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import Home from './components/Home';
-import Login from './components/Login';
-import Signup from './components/Signup';
-import Dashboard from './components/Dashboard';
-import UpdateProfile from './components/UpdateProfile';
-import Profile from './components/Profile';
-import ProfileDetails from './components/ProfileDetails';
-import ProtectedRoute from './components/ProtectedRoute';
-import RoleBasedRoute from './components/RoleBasedRoute';
-import AdminDashboard from './components/AdminDashboard';
-import ReceptionistDashboard from './components/ReceptionistDashboard';
-import DoctorDashboard from './components/DoctorDashboard';
-import PatientDashboard from './components/PatientDashboard';
+import { LoginPage } from './pages/auth/LoginPage';
+import { SignupPage } from './pages/auth/SignupPage';
+import { DoctorDashboardPage } from './pages/dashboard/DoctorDashboardPage';
+import { PatientDashboardPage } from './pages/dashboard/PatientDashboardPage';
+import { ReceptionistDashboardPage } from './pages/dashboard/ReceptionistDashboardPage';
+import { ProfilePage } from './pages/profile/ProfilePage';
+import { HomePage } from './pages/HomePage';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { ROUTES, ROLES } from './utils/constants';
 
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/signup" element={<Signup />} />
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <Dashboard />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/profile"
-        element={
-          <ProtectedRoute>
-            <UpdateProfile />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/profile/:id"
-        element={
-          <ProtectedRoute>
-            <ProfileDetails />
-          </ProtectedRoute>
-        }
-      />
-      {/* Role-based dashboard routes */}
-      <Route
-        path="/admin/dashboard"
-        element={
-          <RoleBasedRoute allowedRoles={['ADMIN']}>
-            <AdminDashboard />
-          </RoleBasedRoute>
-        }
-      />
-      <Route
-        path="/receptionist/dashboard"
-        element={
-          <RoleBasedRoute allowedRoles={['RECEPTIONIST']}>
-            <ReceptionistDashboard />
-          </RoleBasedRoute>
-        }
-      />
-      <Route
-        path="/doctor/dashboard"
-        element={
-          <RoleBasedRoute allowedRoles={['DOCTOR']}>
-            <DoctorDashboard />
-          </RoleBasedRoute>
-        }
-      />
-      <Route
-        path="/patient/dashboard"
-        element={
-          <RoleBasedRoute allowedRoles={['PATIENT']}>
-            <PatientDashboard />
-          </RoleBasedRoute>
-        }
-      />
-      {/* Catch-all route for invalid URLs - redirect to home */}
-      <Route path="*" element={<Navigate to="/" replace />} />
+        {/* Public Routes */}
+        <Route path={ROUTES.HOME} element={<HomePage />} />
+        <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+        <Route path={ROUTES.SIGNUP} element={<SignupPage />} />
+        
+        {/* Protected Routes */}
+        <Route
+          path={ROUTES.PROFILE}
+          element={
+            <ProtectedRoute>
+              <ProfilePage />
+            </ProtectedRoute>
+          }
+        />
+        
+        <Route
+          path={ROUTES.DOCTOR_DASHBOARD}
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.DOCTOR]}>
+              <DoctorDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        
+        <Route
+          path={ROUTES.PATIENT_DASHBOARD}
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.PATIENT]}>
+              <PatientDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        
+        <Route
+          path={ROUTES.RECEPTIONIST_DASHBOARD}
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.RECEPTIONIST]}>
+              <ReceptionistDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />
     </Routes>
   );
 }
 
 export default App;
+
+
+
+
+
