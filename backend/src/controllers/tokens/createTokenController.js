@@ -7,11 +7,12 @@ import { ROLES } from "../../utils/roles.js";
  * Create Token Flow:
  * 1. Validate doctorId and patientId are valid ObjectIds
  * 2. Fetch both users and verify roles (doctor: DOCTOR, patient: PATIENT)
- * 3. Generate next tokenNumber for the doctor for today
- * 4. Normalize tokenDate to start of today
- * 5. Create token with status WAITING
- * 6. Use MongoDB transaction to ensure atomicity
- * 7. Prevent race conditions when multiple tokens are created concurrently
+ * 3. Check for existing ACTIVE tokens (WAITING or IN_PROGRESS)
+ * 4. Generate next tokenNumber for the doctor for today
+ * 5. Normalize tokenDate to start of today
+ * 6. Create token with status WAITING
+ * 7. Use MongoDB transaction to ensure atomicity
+ * 8. Prevent race conditions when multiple tokens are created concurrently
  */
 export const createToken = async (req, res) => {
   const session = await mongoose.startSession();
@@ -82,30 +83,37 @@ export const createToken = async (req, res) => {
           "The specified patient ID does not belong to a user with PATIENT role",
       });
     }
-     const today = new Date();
+
+    // Step 3: Normalize tokenDate to today (start of day)
+    const today = new Date();
     const tokenDate = new Date(
       today.getFullYear(),
       today.getMonth(),
       today.getDate()
     );
+
+    // Step 4: Check for existing ACTIVE tokens (WAITING or IN_PROGRESS only)
+    // This allows patients to rebook after their token is CANCELLED or COMPLETED
     const existingToken = await Token.findOne({
       doctorId: new mongoose.Types.ObjectId(doctorId),
       patientId: new mongoose.Types.ObjectId(patientId),
       tokenDate,
+      status: { $in: [TOKEN_STATUS.WAITING, TOKEN_STATUS.IN_PROGRESS] }
     }).session(session);
 
     if (existingToken) {
       await session.abortTransaction();
       return res.status(409).json({
         success: false,
-        message: "Patient already has a token for this doctor today",
+        message: "Patient already has an active token for this doctor today",
+        data: {
+          existingTokenNumber: existingToken.tokenNumber,
+          existingTokenStatus: existingToken.status
+        }
       });
     }
 
-    // Step 3: Normalize tokenDate to today (start of day)
-   
-
-    // Step 4: Generate next tokenNumber for this doctor for today
+    // Step 5: Generate next tokenNumber for this doctor for today
     // Find the highest tokenNumber for this doctor on this date
     const lastToken = await Token.findOne({
       doctorId: new mongoose.Types.ObjectId(doctorId),
@@ -116,7 +124,7 @@ export const createToken = async (req, res) => {
 
     const nextTokenNumber = (lastToken?.tokenNumber || 0) + 1;
 
-    // Step 5: Create the new token
+    // Step 6: Create the new token
     const newToken = new Token({
       doctorId: new mongoose.Types.ObjectId(doctorId),
       patientId: new mongoose.Types.ObjectId(patientId),

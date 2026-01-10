@@ -34,15 +34,27 @@ export const tokenService = {
     }
   },
 
-  cancelToken: async (tokenId, cancelReason = '') => {
+  // Cancel token (role-based)
+  cancelToken: async (tokenId, role, cancelReason = '') => {
     try {
-      const response = await axiosInstance.patch(`/api/tokens/${tokenId}/cancel`, {
-        cancelReason
-      });
+      const basePath =
+        role === 'RECEPTIONIST'
+          ? '/api/receptionist'
+          : role === 'PATIENT'
+          ? '/api/patient'
+          : role === 'DOCTOR'
+          ? '/api/doctor'
+          : '';
+
+      const response = await axiosInstance.patch(
+        `${basePath}/tokens/${tokenId}/cancel`,
+        { cancelReason }
+      );
+      
+      // Return response.data to match the pattern of other methods
       return response.data;
     } catch (error) {
       throw error;
     }
   }
 };
-
