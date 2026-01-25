@@ -1,43 +1,50 @@
 import mongoose from "mongoose";
 import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
 import User from "../../models/userModel.js";
+import Clinic from "../../models/clinicModel.js";
 import { ROLES } from "../../utils/roles.js";
+import crypto from "crypto";
+import { sendTrackingLinkEmail } from "../../services/email/emailService.js";
 
 /**
- * Create Token Flow:
- * 1. Validate doctorId and patientId are valid ObjectIds
- * 2. Fetch both users and verify roles (doctor: DOCTOR, patient: PATIENT)
+ * Create Token Flow (Walk-in Patient Support):
+ * 1. Validate doctorId is valid
+ * 2. Accept patientInfo (name, phone, email) for walk-in patients
  * 3. Generate next tokenNumber for the doctor for today
- * 4. Normalize tokenDate to start of today
+ * 4. Generate trackingSlug for public tracking
  * 5. Create token with status WAITING
- * 6. Use MongoDB transaction to ensure atomicity
- * 7. Prevent race conditions when multiple tokens are created concurrently
  */
 export const createToken = async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
 
   try {
-    const { doctorId, patientId } = req.body;
+    const { doctorId, patientName, patientPhone, patientEmail } = req.body;
 
-    // Validation: Check if doctorId and patientId are provided
-    if (!doctorId || !patientId) {
+    // Validation: Check if doctorId is provided
+    if (!doctorId) {
       await session.abortTransaction();
       return res.status(400).json({
         success: false,
-        message: "Doctor ID and Patient ID are required",
+        message: "Doctor ID is required",
       });
     }
 
-    // Validation: Check if doctorId and patientId are valid MongoDB ObjectIds
-    if (
-      !mongoose.Types.ObjectId.isValid(doctorId) ||
-      !mongoose.Types.ObjectId.isValid(patientId)
-    ) {
+    // Validation: Check if patient info is provided
+    if (!patientName) {
       await session.abortTransaction();
       return res.status(400).json({
         success: false,
-        message: "Invalid Doctor ID or Patient ID format",
+        message: "Patient name is required",
+      });
+    }
+
+    // Validation: Check if doctorId is valid MongoDB ObjectId
+    if (!mongoose.Types.ObjectId.isValid(doctorId)) {
+      await session.abortTransaction();
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Doctor ID format",
       });
     }
 
@@ -57,56 +64,19 @@ export const createToken = async (req, res) => {
       await session.abortTransaction();
       return res.status(400).json({
         success: false,
-        message:
-          "The specified doctor ID does not belong to a user with DOCTOR role",
+        message: "The specified ID does not belong to a user with DOCTOR role",
       });
     }
 
-    // Step 2: Fetch the patient user
-    const patient = await User.findById(patientId).session(session);
-
-    if (!patient) {
-      await session.abortTransaction();
-      return res.status(404).json({
-        success: false,
-        message: "Patient not found",
-      });
-    }
-
-    // Validation: Verify patient has PATIENT role
-    if (patient.role !== ROLES.PATIENT) {
-      await session.abortTransaction();
-      return res.status(400).json({
-        success: false,
-        message:
-          "The specified patient ID does not belong to a user with PATIENT role",
-      });
-    }
-     const today = new Date();
+    // Step 2: Normalize tokenDate to today
+    const today = new Date();
     const tokenDate = new Date(
       today.getFullYear(),
       today.getMonth(),
       today.getDate()
     );
-    const existingToken = await Token.findOne({
-      doctorId: new mongoose.Types.ObjectId(doctorId),
-      patientId: new mongoose.Types.ObjectId(patientId),
-      tokenDate,
-    }).session(session);
 
-    if (existingToken) {
-      await session.abortTransaction();
-      return res.status(409).json({
-        success: false,
-        message: "Patient already has a token for this doctor today",
-      });
-    }
-
-    // Step 3: Normalize tokenDate to today (start of day)
-   
-
-    // Step 4: Generate next tokenNumber for this doctor for today
-    // Find the highest tokenNumber for this doctor on this date
+    // Step 3: Generate next tokenNumber for this doctor for today
     const lastToken = await Token.findOne({
       doctorId: new mongoose.Types.ObjectId(doctorId),
       tokenDate: tokenDate,
@@ -116,13 +86,25 @@ export const createToken = async (req, res) => {
 
     const nextTokenNumber = (lastToken?.tokenNumber || 0) + 1;
 
-    // Step 5: Create the new token
+    // Step 4: Generate tracking slug for public access
+    const trackingSlug = crypto.randomBytes(8).toString('hex');
+
+    // Step 5: Create the new token with walk-in patient info
     const newToken = new Token({
       doctorId: new mongoose.Types.ObjectId(doctorId),
-      patientId: new mongoose.Types.ObjectId(patientId),
+      patientId: null, // Walk-in patient, no user account
+      clinicId: req.user.clinicId,
+      createdBy: req.user.id,
+      patientInfo: {
+        name: patientName,
+        phone: patientPhone || null,
+        email: patientEmail || null,
+      },
       tokenNumber: nextTokenNumber,
       tokenDate: tokenDate,
       status: TOKEN_STATUS.WAITING,
+      trackingSlug: trackingSlug,
+      trackingLink: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/track/${trackingSlug}`,
       actualStartTime: null,
       actualEndTime: null,
     });
@@ -133,18 +115,34 @@ export const createToken = async (req, res) => {
     // Commit the transaction
     await session.commitTransaction();
 
+    // Send tracking link email if patient has email (async, non-blocking)
+    if (patientEmail) {
+      const clinic = await Clinic.findById(req.user.clinicId);
+      sendTrackingLinkEmail({
+        to: patientEmail,
+        patientName: patientName,
+        tokenNumber: newToken.tokenNumber,
+        trackingLink: newToken.trackingLink,
+        clinicName: clinic?.name || 'Clinic',
+        doctorName: doctor.username
+      }).catch(err => console.error('Email send error:', err));
+    }
+
     // Success Response
     return res.status(201).json({
       success: true,
-      message: "Token created successfully",
+      message: patientEmail ? "Token created and tracking link sent!" : "Token created successfully",
       data: {
         token: {
           tokenId: newToken._id,
           tokenNumber: newToken.tokenNumber,
-          doctorId: newToken.doctorId,
-          patientId: newToken.patientId,
+          patientName: newToken.patientInfo.name,
+          patientPhone: newToken.patientInfo.phone,
           status: newToken.status,
           tokenDate: newToken.tokenDate,
+          trackingSlug: newToken.trackingSlug,
+          trackingLink: newToken.trackingLink,
+          emailSent: !!patientEmail,
           createdAt: newToken.createdAt,
         },
       },
@@ -157,11 +155,10 @@ export const createToken = async (req, res) => {
 
     // Handle duplicate key error for unique constraint
     if (error.code === 11000) {
-      await session.abortTransaction();
-      session.endSession();
-
-      // Retry once (safe because of unique index)
-      return createToken(req, res);
+      return res.status(409).json({
+        success: false,
+        message: "Token creation conflict, please try again",
+      });
     }
 
     return res.status(500).json({
@@ -170,7 +167,6 @@ export const createToken = async (req, res) => {
       error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   } finally {
-    // Always end the session
     await session.endSession();
   }
 };

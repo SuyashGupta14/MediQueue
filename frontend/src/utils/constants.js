@@ -6,6 +6,7 @@ export const ROLES = {
   PATIENT: 'PATIENT',
   DOCTOR: 'DOCTOR',
   RECEPTIONIST: 'RECEPTIONIST',
+  CLINIC_OWNER: 'CLINIC_OWNER',
   ADMIN: 'ADMIN'
 };
 
@@ -19,12 +20,15 @@ export const TOKEN_STATUS = {
 export const ROUTES = {
   HOME: '/',
   LOGIN: '/login',
-  SIGNUP: '/signup',
+  CLINIC_SIGNUP: '/signup/clinic',
   PROFILE: '/profile',
+  PRICING: '/pricing',
+  CLINIC_OWNER_DASHBOARD: '/clinic-owner/dashboard',
   DOCTOR_DASHBOARD: '/doctor/dashboard',
   PATIENT_DASHBOARD: '/patient/dashboard',
   RECEPTIONIST_DASHBOARD: '/receptionist/dashboard',
-  ADMIN_DASHBOARD: '/admin/dashboard'
+  ADMIN_DASHBOARD: '/admin/dashboard',
+  CHANGE_PASSWORD: '/change-password'
 };
 
 export const STATUS_COLORS = {

@@ -2,12 +2,40 @@ import mongoose from "mongoose";
 import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
 
 /**
+ * Helper function to format token data
+ * Handles both walk-in patients (patientInfo) and registered patients (patientId)
+ */
+const formatTokenData = (token, includePosition = false, position = 0) => {
+  // For walk-in patients, use patientInfo; for registered patients, use populated patientId
+  const isWalkIn = !token.patientId;
+
+  const data = {
+    tokenId: token._id,
+    tokenNumber: token.tokenNumber,
+    patientId: isWalkIn ? null : token.patientId._id,
+    patientName: isWalkIn ? token.patientInfo?.name : token.patientId?.username,
+    patientEmail: isWalkIn ? token.patientInfo?.email : token.patientId?.email,
+    patientPhone: isWalkIn ? token.patientInfo?.phone : null,
+    isWalkIn: isWalkIn,
+    status: token.status,
+    trackingLink: token.trackingLink,
+    createdAt: token.createdAt,
+  };
+
+  if (includePosition) {
+    data.position = position;
+  }
+
+  return data;
+};
+
+/**
  * Receptionist Queue View:
  * 1. Validate doctorId and date query parameters
  * 2. Fetch all tokens for the specified doctor and date
  * 3. Group tokens by status
  * 4. Return full queue data
- * 5. Read-only (no mutations)
+ * 5. Supports walk-in patients (patientInfo) and registered patients (patientId)
  */
 export const getReceptionistQueue = async (req, res) => {
   try {
@@ -51,6 +79,7 @@ export const getReceptionistQueue = async (req, res) => {
     );
 
     // Fetch all tokens for the specified doctor and date
+    // TODO: Add clinicId filter once all tokens have clinicId populated
     const tokens = await Token.find({
       doctorId: new mongoose.Types.ObjectId(doctorId),
       tokenDate: {
@@ -75,46 +104,26 @@ export const getReceptionistQueue = async (req, res) => {
       (token) => token.status === TOKEN_STATUS.CANCELLED
     );
 
-    // Format response
+    // Format response with walk-in patient support
     const queueData = {
       doctorId: doctorId,
       date: date,
       inProgress: inProgressToken
         ? {
-            tokenId: inProgressToken._id,
-            tokenNumber: inProgressToken.tokenNumber,
-            patientId: inProgressToken.patientId._id,
-            patientName: inProgressToken.patientId.username,
-            patientEmail: inProgressToken.patientId.email,
-            status: inProgressToken.status,
-            actualStartTime: inProgressToken.actualStartTime,
-          }
+          ...formatTokenData(inProgressToken),
+          actualStartTime: inProgressToken.actualStartTime,
+        }
         : null,
-      waiting: waitingTokens.map((token) => ({
-        tokenId: token._id,
-        tokenNumber: token.tokenNumber,
-        patientId: token.patientId._id,
-        patientName: token.patientId.username,
-        patientEmail: token.patientId.email,
-        status: token.status,
-        position: waitingTokens.indexOf(token) + 1,
-        createdAt: token.createdAt,
-      })),
+      waiting: waitingTokens.map((token, index) =>
+        formatTokenData(token, true, index + 1)
+      ),
       completed: completedTokens.map((token) => ({
-        tokenId: token._id,
-        tokenNumber: token.tokenNumber,
-        patientId: token.patientId._id,
-        patientName: token.patientId.username,
-        status: token.status,
+        ...formatTokenData(token),
         actualStartTime: token.actualStartTime,
         actualEndTime: token.actualEndTime,
       })),
       cancelled: cancelledTokens.map((token) => ({
-        tokenId: token._id,
-        tokenNumber: token.tokenNumber,
-        patientId: token.patientId._id,
-        patientName: token.patientId.username,
-        status: token.status,
+        ...formatTokenData(token),
         cancelReason: token.cancelReason,
       })),
       summary: {

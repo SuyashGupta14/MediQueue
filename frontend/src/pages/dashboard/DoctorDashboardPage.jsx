@@ -1,7 +1,9 @@
 // src/pages/dashboard/DoctorDashboardPage.jsx
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, Clock, CheckCircle, XCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { RefreshCw, Clock, CheckCircle, XCircle, Key } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { queueService } from '../../services/queueService';
 import { tokenService } from '../../services/tokenService';
 import { Layout } from '../../components/layout/Layout';
@@ -12,16 +14,18 @@ import { ErrorMessage } from '../../components/common/ErrorMessage';
 import { TokenCard } from '../../components/queue/TokenCard';
 import { QueueStats } from '../../components/queue/QueueStats';
 import { QueueSection } from '../../components/queue/QueueSection';
+import { useAuth } from '../../contexts/AuthContext';
+import { ROUTES } from '../../utils/constants';
 
 export const DoctorDashboardPage = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [queueData, setQueueData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
   const [lastRefresh, setLastRefresh] = useState(new Date());
-  
-  const user = JSON.parse(localStorage.getItem('user'));
-  
+
   const fetchQueue = useCallback(async () => {
     try {
       setLoading(true);
@@ -37,18 +41,28 @@ export const DoctorDashboardPage = () => {
       setLoading(false);
     }
   }, []);
-  
+
   useEffect(() => {
     fetchQueue();
-    
+
     // Auto-refresh every 30 seconds
     const interval = setInterval(fetchQueue, 30000);
     return () => clearInterval(interval);
   }, [fetchQueue]);
-  
+
+  // Show first-login reminder
+  useEffect(() => {
+    if (user?.isFirstLogin) {
+      toast('🔐 Please change your temporary password for security!', {
+        duration: 8000,
+        icon: '⚠️'
+      });
+    }
+  }, [user]);
+
   const handleStartConsultation = async (tokenId) => {
     if (actionLoading) return;
-    
+
     setActionLoading(true);
     try {
       const response = await tokenService.startConsultation(tokenId);
@@ -61,14 +75,14 @@ export const DoctorDashboardPage = () => {
       setActionLoading(false);
     }
   };
-  
+
   const handleEndConsultation = async (tokenId) => {
     if (actionLoading) return;
-    
+
     if (!confirm('Are you sure you want to end this consultation?')) {
       return;
     }
-    
+
     setActionLoading(true);
     try {
       const response = await tokenService.endConsultation(tokenId);
@@ -81,7 +95,7 @@ export const DoctorDashboardPage = () => {
       setActionLoading(false);
     }
   };
-  
+
   if (loading && !queueData) {
     return (
       <Layout user={user}>
@@ -89,7 +103,7 @@ export const DoctorDashboardPage = () => {
       </Layout>
     );
   }
-  
+
   if (error && !queueData) {
     return (
       <Layout user={user}>
@@ -97,7 +111,7 @@ export const DoctorDashboardPage = () => {
       </Layout>
     );
   }
-  
+
   return (
     <Layout user={user}>
       <div className="mb-6">
@@ -113,6 +127,14 @@ export const DoctorDashboardPage = () => {
             <Button
               variant="outline"
               size="sm"
+              onClick={() => navigate(ROUTES.CHANGE_PASSWORD)}
+            >
+              <Key className="w-4 h-4 mr-2" />
+              Change Password
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={fetchQueue}
               disabled={loading}
             >
@@ -122,9 +144,9 @@ export const DoctorDashboardPage = () => {
           </div>
         </div>
       </div>
-      
+
       {queueData && <QueueStats summary={queueData.summary} />}
-      
+
       {/* Current Consultation */}
       {queueData?.inProgress && (
         <div className="mb-8">
@@ -141,7 +163,7 @@ export const DoctorDashboardPage = () => {
           </div>
         </div>
       )}
-      
+
       {/* Waiting Queue */}
       <div className="mb-8">
         <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center">
@@ -167,7 +189,7 @@ export const DoctorDashboardPage = () => {
           </Card>
         )}
       </div>
-      
+
       {/* Completed Today */}
       <div className="mb-8">
         <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center">

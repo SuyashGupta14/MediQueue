@@ -18,7 +18,46 @@ const tokenSchema = new mongoose.Schema({
     patientId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
-        required: [true, 'Patient ID is required']
+        default: null  // Can be NULL for walk-in patients (use patientInfo instead)
+    },
+
+    // Clinic (for multi-tenancy - REQUIRED)
+    clinicId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Clinic',
+        required: [true, 'Clinic ID is required']
+    },
+
+    // Patient info (for walk-in patients without account)
+    patientInfo: {
+        name: { type: String },
+        phone: { type: String },
+        email: { type: String }
+    },
+
+    // Public tracking link (patient can track without login)
+    trackingSlug: {
+        type: String,
+        unique: true,
+        sparse: true  // Allow null, only enforce uniqueness on non-null
+    },
+
+    trackingLink: {
+        type: String,
+        default: null
+    },
+
+    // Queue position (1 = next, 2 = second, etc.)
+    queuePosition: {
+        type: Number,
+        default: 1
+    },
+
+    // Created by (receptionist who created the token)
+    createdBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        required: [true, 'Created by is required']
     },
 
     // Token numbering - per doctor per day
@@ -26,7 +65,7 @@ const tokenSchema = new mongoose.Schema({
         type: Number,
         required: [true, 'Token number is required']
     },
-    
+
     // Date for grouping tokens by day
     tokenDate: {
         type: Date,
@@ -74,15 +113,18 @@ const tokenSchema = new mongoose.Schema({
     timestamps: true // Adds createdAt and updatedAt automatically
 });
 
-// Index for efficient querying
-// Get tokens for a specific doctor on a specific date
-tokenSchema.index({ doctorId: 1, tokenDate: 1, createdAt: 1 });
+// Indexes for efficient querying with multi-clinic support
 
-// Index for finding next WAITING token efficiently
-tokenSchema.index({ doctorId: 1, status: 1, createdAt: 1 });
+// Get tokens for a clinic + doctor + date
+tokenSchema.index({ clinicId: 1, doctorId: 1, tokenDate: 1, createdAt: 1 });
 
-// Ensure unique token number per doctor per day
-tokenSchema.index({ doctorId: 1, tokenDate: 1, tokenNumber: 1 }, { unique: true });
+// Find next WAITING token efficiently
+tokenSchema.index({ clinicId: 1, doctorId: 1, status: 1, queuePosition: 1 });
+
+// Unique token number per doctor per day per clinic
+tokenSchema.index({ clinicId: 1, doctorId: 1, tokenDate: 1, tokenNumber: 1 }, { unique: true });
+
+// Fast tracking slug lookup (already has unique: true on field, no need for duplicate index)
 
 const Token = mongoose.model('Token', tokenSchema);
 

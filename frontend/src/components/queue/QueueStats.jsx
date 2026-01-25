@@ -6,34 +6,34 @@ export const QueueStats = ({ summary = {} }) => {
   const stats = [
     {
       label: 'Waiting',
-      value: summary.waiting || 0,
+      value: summary.waitingCount || 0,
       icon: Clock,
       color: 'text-yellow-600 bg-yellow-100',
       borderColor: 'border-yellow-300'
     },
     {
       label: 'In Progress',
-      value: summary.inProgress || 0,
+      value: summary.inProgressCount || 0,
       icon: Users,
       color: 'text-blue-600 bg-blue-100',
       borderColor: 'border-blue-300'
     },
     {
       label: 'Completed',
-      value: summary.completed || 0,
+      value: summary.completedCount || 0,
       icon: CheckCircle,
       color: 'text-green-600 bg-green-100',
       borderColor: 'border-green-300'
     },
     {
       label: 'Cancelled',
-      value: summary.cancelled || 0,
+      value: summary.cancelledCount || 0,
       icon: XCircle,
       color: 'text-red-600 bg-red-100',
       borderColor: 'border-red-300'
     }
   ];
-  
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
       {stats.map((stat) => {

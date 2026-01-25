@@ -1,6 +1,6 @@
 // src/pages/auth/LoginPage.jsx
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Activity, Mail, Lock } from 'lucide-react';
 import { authService } from '../../services/authService';
@@ -10,16 +10,29 @@ import { useAuth } from '../../contexts/AuthContext';
 
 export const LoginPage = () => {
   const navigate = useNavigate();
-  const { login: setAuthUser } = useAuth();
+  const { login: setAuthUser, user, isAuthenticated } = useAuth();
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      const dashboardRoutes = {
+        DOCTOR: ROUTES.DOCTOR_DASHBOARD,
+        PATIENT: ROUTES.PATIENT_DASHBOARD,
+        RECEPTIONIST: ROUTES.RECEPTIONIST_DASHBOARD,
+        ADMIN: ROUTES.ADMIN_DASHBOARD,
+      };
+      navigate(dashboardRoutes[user.role] || ROUTES.HOME, { replace: true });
+    }
+  }, [isAuthenticated, user, navigate]);
+
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
     setError('');
   };
-  
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -27,10 +40,10 @@ export const LoginPage = () => {
 
     try {
       const response = await authService.login(formData);
-      
+
       // Debug: log the response to see what we're getting
       console.log('Login response:', response);
-      
+
       if (!response || !response.success) {
         throw new Error(response?.message || 'Login failed');
       }
@@ -44,12 +57,14 @@ export const LoginPage = () => {
 
       // Navigate to appropriate dashboard
       const dashboardRoutes = {
+        CLINIC_OWNER: ROUTES.CLINIC_OWNER_DASHBOARD,
         DOCTOR: ROUTES.DOCTOR_DASHBOARD,
         PATIENT: ROUTES.PATIENT_DASHBOARD,
         RECEPTIONIST: ROUTES.RECEPTIONIST_DASHBOARD,
         ADMIN: ROUTES.ADMIN_DASHBOARD,
       };
 
+      // Navigate to appropriate dashboard
       navigate(dashboardRoutes[response.user.role] || ROUTES.HOME);
     } catch (err) {
       console.error('Login error:', err);
@@ -59,7 +74,7 @@ export const LoginPage = () => {
     }
   };
 
-  
+
   return (
     <div className="min-h-screen bg-linear-to-br from-teal-50 to-blue-50 flex items-center justify-center px-4">
       <div className="max-w-md w-full">
@@ -67,17 +82,17 @@ export const LoginPage = () => {
           <div className="flex justify-center mb-4">
             <Activity className="w-16 h-16 text-teal-600" />
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">MediQueue</h1>
+          <h1 className="text-3xl font-bold text-gray-900">MediQ</h1>
           <p className="text-gray-600 mt-2">Sign in to your account</p>
         </div>
-        
+
         <div className="bg-white rounded-xl shadow-lg p-8">
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4">
               {error}
             </div>
           )}
-          
+
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -96,7 +111,7 @@ export const LoginPage = () => {
                 />
               </div>
             </div>
-            
+
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Password
@@ -114,7 +129,7 @@ export const LoginPage = () => {
                 />
               </div>
             </div>
-            
+
             <Button
               type="submit"
               variant="primary"
@@ -124,12 +139,12 @@ export const LoginPage = () => {
               {loading ? 'Signing in...' : 'Sign In'}
             </Button>
           </form>
-          
+
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
               Don't have an account?{' '}
-              <Link to={ROUTES.SIGNUP} className="font-medium text-teal-600 hover:text-teal-700">
-                Sign up
+              <Link to={ROUTES.CLINIC_SIGNUP} className="font-medium text-teal-600 hover:text-teal-700">
+                Register your clinic
               </Link>
             </p>
           </div>

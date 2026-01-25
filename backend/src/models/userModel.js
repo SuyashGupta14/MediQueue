@@ -18,6 +18,55 @@ const userSchema = new mongoose.Schema({
         required: [true, 'Please provide a password'],
         minlength: 6
     },
+
+    // Multi-clinic support
+    clinicId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Clinic',
+        default: null  // NULL for ADMIN and standalone PATIENT
+    },
+
+    // Is this user the clinic owner (the one who subscribed)
+    isClinicOwner: {
+        type: Boolean,
+        default: false
+    },
+
+    // Who created this user (for doctors/receptionists added by clinic owner)
+    createdBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    },
+
+    // For receptionists - which doctors they can manage queue for
+    assignedDoctors: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+    }],
+
+    // Account status
+    status: {
+        type: String,
+        enum: ['ACTIVE', 'PENDING', 'INACTIVE'],
+        default: 'ACTIVE'
+    },
+
+    // Contact phone (required for clinic staff)
+    phone: {
+        type: String,
+        default: null
+    },
+
+    // Specialty (for doctors)
+    specialty: {
+        type: String,
+        default: null
+    },
+    isFirstLogin: {
+        type: Boolean,
+        default: true
+    },
     role: {
         type: String,
         enum: Object.values(ROLES),

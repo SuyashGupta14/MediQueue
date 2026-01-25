@@ -1,0 +1,272 @@
+import nodemailer from 'nodemailer';
+
+/**
+ * Email Service using Nodemailer
+ * Creates transporter lazily to ensure env variables are loaded
+ */
+
+let transporter = null;
+
+// Get or create transporter (lazy initialization)
+const getTransporter = () => {
+    if (transporter) return transporter;
+
+    console.log('Creating email transporter...');
+    console.log('SMTP_HOST:', process.env.SMTP_HOST);
+    console.log('SMTP_USER:', process.env.SMTP_USER);
+    console.log('SMTP_PASS length:', process.env.SMTP_PASS?.length);
+
+    transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST || 'smtp.gmail.com',
+        port: parseInt(process.env.SMTP_PORT) || 587,
+        secure: process.env.SMTP_SECURE === 'true',
+        auth: {
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_PASS
+        }
+    });
+
+    return transporter;
+};
+
+/**
+ * Send verification email to new clinic owner
+ */
+export const sendVerificationEmail = async (email, token, ownerName) => {
+    console.log('=== EMAIL DEBUG ===');
+    console.log('Sending to:', email);
+    console.log('Owner name:', ownerName);
+
+    const verificationUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/verify/${token}`;
+    console.log('Verification URL:', verificationUrl);
+
+    const mailOptions = {
+        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        to: email,
+        subject: 'Verify Your MediQ Account',
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <div style="background: linear-gradient(135deg, #0d9488, #0891b2); padding: 30px; text-align: center;">
+                    <h1 style="color: white; margin: 0;">MediQ</h1>
+                    <p style="color: rgba(255,255,255,0.9); margin-top: 5px;">Healthcare Queue Management</p>
+                </div>
+                
+                <div style="padding: 30px; background: #f9fafb;">
+                    <h2 style="color: #1f2937;">Welcome, ${ownerName}!</h2>
+                    <p style="color: #4b5563; font-size: 16px;">
+                        Thank you for registering your clinic with MediQ. 
+                        Please verify your email address to activate your account.
+                    </p>
+                    
+                    <div style="text-align: center; margin: 30px 0;">
+                        <a href="${verificationUrl}" 
+                           style="background: #0d9488; color: white; padding: 14px 30px; 
+                                  text-decoration: none; border-radius: 8px; font-weight: bold;
+                                  display: inline-block;">
+                            Verify Email Address
+                        </a>
+                    </div>
+                    
+                    <p style="color: #6b7280; font-size: 14px;">
+                        Or copy this link: <br>
+                        <a href="${verificationUrl}" style="color: #0d9488;">${verificationUrl}</a>
+                    </p>
+                    
+                    <p style="color: #9ca3af; font-size: 12px; margin-top: 30px;">
+                        This link expires in 24 hours. If you didn't create this account, 
+                        please ignore this email.
+                    </p>
+                </div>
+                
+                <div style="background: #1f2937; padding: 20px; text-align: center;">
+                    <p style="color: #9ca3af; margin: 0; font-size: 12px;">
+                        © 2026 MediQ. All rights reserved.
+                    </p>
+                </div>
+            </div>
+        `
+    };
+
+    try {
+        const emailTransporter = getTransporter();
+        const info = await emailTransporter.sendMail(mailOptions);
+        console.log('✅ Verification email sent:', info.messageId);
+        return { success: true, messageId: info.messageId };
+    } catch (error) {
+        console.error('❌ Email sending error:', error.message);
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * Send welcome email after verification
+ */
+export const sendWelcomeEmail = async (email, ownerName, clinicName) => {
+    const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/login`;
+
+    const mailOptions = {
+        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        to: email,
+        subject: `Welcome to MediQ, ${clinicName}!`,
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <div style="background: linear-gradient(135deg, #0d9488, #0891b2); padding: 30px; text-align: center;">
+                    <h1 style="color: white; margin: 0;">🎉 Welcome to MediQ!</h1>
+                </div>
+                
+                <div style="padding: 30px; background: #f9fafb;">
+                    <h2 style="color: #1f2937;">Hi ${ownerName},</h2>
+                    <p style="color: #4b5563; font-size: 16px;">
+                        Your clinic <strong>${clinicName}</strong> is now verified and ready to use!
+                    </p>
+                    
+                    <h3 style="color: #1f2937;">Next Steps:</h3>
+                    <ol style="color: #4b5563;">
+                        <li>Choose a subscription plan</li>
+                        <li>Add doctors to your clinic</li>
+                        <li>Create receptionists</li>
+                        <li>Start managing patient queues!</li>
+                    </ol>
+                    
+                    <div style="text-align: center; margin: 30px 0;">
+                        <a href="${loginUrl}" 
+                           style="background: #0d9488; color: white; padding: 14px 30px; 
+                                  text-decoration: none; border-radius: 8px; font-weight: bold;">
+                            Login to Dashboard
+                        </a>
+                    </div>
+                </div>
+            </div>
+        `
+    };
+
+    try {
+        const emailTransporter = getTransporter();
+        await emailTransporter.sendMail(mailOptions);
+        return { success: true };
+    } catch (error) {
+        console.error('Welcome email error:', error);
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * Send invitation email to new team member (doctor/receptionist)
+ */
+export const sendInvitationEmail = async ({ to, name, role, clinicName, tempPassword, loginUrl }) => {
+    const mailOptions = {
+        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        to,
+        subject: `You're Invited to Join ${clinicName} on MediQ`,
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <div style="background: linear-gradient(135deg, #0d9488, #0891b2); padding: 30px; text-align: center;">
+                    <h1 style="color: white; margin: 0;">MediQ</h1>
+                    <p style="color: rgba(255,255,255,0.9); margin-top: 5px;">Healthcare Queue Management</p>
+                </div>
+
+                <div style="padding: 30px; background: #f9fafb;">
+                    <h2 style="color: #1f2937;">Welcome, ${name}!</h2>
+                    <p style="color: #4b5563; font-size: 16px;">
+                        You have been invited to join <strong>${clinicName}</strong> as a <strong>${role}</strong>.
+                    </p>
+                    <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 20px 0;">
+                        <h3 style="color: #1f2937; margin-top: 0;">Your Login Credentials</h3>
+                        <p style="color: #4b5563; margin: 5px 0;"><strong>Email:</strong> ${to}</p>
+                        <p style="color: #4b5563; margin: 5px 0;"><strong>Temporary Password:</strong> <code style="background: #f3f4f6; padding: 2px 8px; border-radius: 4px;">${tempPassword}</code></p>
+                    </div>
+                    
+                    <p style="color: #dc2626; font-size: 14px;">
+                        ⚠️ You will be asked to change your password on first login.
+                    </p>
+                    
+                    <div style="text-align: center; margin: 30px 0;">
+                        <a href="${loginUrl}/login" 
+                           style="background: #0d9488; color: white; padding: 14px 30px; 
+                                  text-decoration: none; border-radius: 8px; font-weight: bold;
+                                  display: inline-block;">
+                            Login to MediQ
+                        </a>
+                    </div>
+                </div>
+                <div style="background: #1f2937; padding: 20px; text-align: center;">
+                    <p style="color: #9ca3af; margin: 0; font-size: 12px;">
+                        © 2026 MediQ. All rights reserved.
+                    </p>
+                </div>
+            </div>  `
+    };
+    try {
+        const emailTransporter = getTransporter();
+        const info = await emailTransporter.sendMail(mailOptions);
+        console.log('✅Invitation email sent:', info.messageId);
+        return { success: true, messageId: info.messageId };
+    } catch (error) {
+        console.error('❌Invitation email error:', error.message);
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * Send tracking link email to patient after token creation
+ */
+export const sendTrackingLinkEmail = async ({ to, patientName, tokenNumber, trackingLink, clinicName, doctorName }) => {
+    const mailOptions = {
+        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        to,
+        subject: `Your Queue Token #${tokenNumber} - Track Your Position`,
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <div style="background: linear-gradient(135deg, #0d9488, #0891b2); padding: 30px; text-align: center;">
+                    <h1 style="color: white; margin: 0;">MediQ</h1>
+                    <p style="color: rgba(255,255,255,0.9); margin-top: 5px;">Your Queue Token</p>
+                </div>
+
+                <div style="padding: 30px; background: #f9fafb;">
+                    <h2 style="color: #1f2937;">Hi ${patientName}!</h2>
+                    <p style="color: #4b5563; font-size: 16px;">
+                        Your token has been created at <strong>${clinicName}</strong>.
+                    </p>
+                    
+                    <div style="background: white; border: 2px solid #0d9488; border-radius: 12px; padding: 25px; margin: 20px 0; text-align: center;">
+                        <p style="color: #6b7280; margin: 0; font-size: 14px;">Your Token Number</p>
+                        <h1 style="color: #0d9488; margin: 10px 0; font-size: 48px;">#${tokenNumber}</h1>
+                        <p style="color: #4b5563; margin: 0;">Doctor: <strong>${doctorName}</strong></p>
+                    </div>
+                    
+                    <p style="color: #4b5563; font-size: 16px;">
+                        Track your queue position in real-time:
+                    </p>
+                    
+                    <div style="text-align: center; margin: 30px 0;">
+                        <a href="${trackingLink}" 
+                           style="background: #0d9488; color: white; padding: 14px 30px; 
+                                  text-decoration: none; border-radius: 8px; font-weight: bold;
+                                  display: inline-block;">
+                            Track My Position
+                        </a>
+                    </div>
+                    
+                    <p style="color: #6b7280; font-size: 14px;">
+                        Or copy this link: <br>
+                        <a href="${trackingLink}" style="color: #0d9488;">${trackingLink}</a>
+                    </p>
+                </div>
+                <div style="background: #1f2937; padding: 20px; text-align: center;">
+                    <p style="color: #9ca3af; margin: 0; font-size: 12px;">
+                        © 2026 MediQ. All rights reserved.
+                    </p>
+                </div>
+            </div>
+        `
+    };
+    try {
+        const emailTransporter = getTransporter();
+        const info = await emailTransporter.sendMail(mailOptions);
+        console.log('✅ Tracking link email sent:', info.messageId);
+        return { success: true, messageId: info.messageId };
+    } catch (error) {
+        console.error('❌ Tracking link email error:', error.message);
+        return { success: false, error: error.message };
+    }
+};

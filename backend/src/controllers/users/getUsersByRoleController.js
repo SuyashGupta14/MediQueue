@@ -5,11 +5,24 @@ export const getUsersByRole = async (req, res) => {
     try {
         const { role } = req.query;
 
-        // Validate role parameter
+        // If no role specified, return all users (admin only)
         if (!role) {
-            return res.status(400).json({
-                success: false,
-                message: 'Role parameter is required'
+            // Only admins can get all users
+            if (req.user.role !== 'ADMIN') {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Only admins can fetch all users'
+                });
+            }
+
+            const users = await User.find({})
+                .select('-password -forgotPasswordToken -forgotPasswordTokenExpiry -verifyToken -verifyTokenExpiry')
+                .sort({ createdAt: -1 }); // Sort by newest first
+
+            return res.status(200).json({
+                success: true,
+                message: 'All users fetched successfully',
+                data: users
             });
         }
 

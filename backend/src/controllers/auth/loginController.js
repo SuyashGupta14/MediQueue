@@ -32,12 +32,21 @@ export const login = async (req, res) => {
             });
         }
 
+        // Check if email is verified (skip for ADMIN users)
+        if (user.role !== 'ADMIN' && !user.isVerified) {
+            return res.status(403).json({
+                success: false,
+                message: 'Please verify your email before logging in. Check your inbox for the verification link.'
+            });
+        }
+
         // Create token
         const tokenData = {
             id: user._id,
             email: user.email,
             username: user.username,
-            role: user.role
+            role: user.role,
+            clinicId: user.clinicId // Include clinicId for staff users
         };
 
         const token = jwt.sign(tokenData, process.env.TOKEN_SECRET, {
@@ -59,7 +68,8 @@ export const login = async (req, res) => {
                 id: user._id,
                 username: user.username,
                 email: user.email,
-                role: user.role
+                role: user.role,
+                isFirstLogin: user.isFirstLogin
             }
         });
 

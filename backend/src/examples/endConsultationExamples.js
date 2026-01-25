@@ -29,15 +29,15 @@ const endConsultation = async (tokenId, doctorJWT) => {
         }
 
         // Success handling
-        console.log('✅ Consultation ended');
-        console.log(`   Completed: Token ${data.data.completedToken.tokenNumber}`);
-        
+        console.log('Consultation ended');
+        console.log(`Completed: Token ${data.data.completedToken.tokenNumber}`);
+
         if (data.data.nextToken) {
             console.log(`   Next: Token ${data.data.nextToken.tokenNumber}`);
             // Update UI with next patient info
             updateDoctorDashboard(data.data.nextToken);
         } else {
-            console.log('   Queue is empty');
+            console.log('Queue is empty');
             // Update UI to show empty queue
             showEmptyQueueMessage();
         }
@@ -45,7 +45,7 @@ const endConsultation = async (tokenId, doctorJWT) => {
         return data;
 
     } catch (error) {
-        console.error('❌ Failed to end consultation:', error.message);
+        console.error('Failed to end consultation:', error.message);
         showErrorNotification(error.message);
     }
 };
@@ -66,7 +66,7 @@ export const createToken = async (req, res) => {
 
     try {
         const { doctorId, patientId } = req.body;
-        
+
         const today = new Date();
         const tokenDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
@@ -150,7 +150,7 @@ class DoctorQueueManager {
         this.isProcessing = true;
         try {
             const result = await endConsultation(tokenId, this.getJWT());
-            
+
             // Update state
             this.currentToken = result.data.nextToken;
             this.refreshUI();

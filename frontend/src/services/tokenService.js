@@ -1,12 +1,14 @@
 import axiosInstance from '../utils/axios';
 
 export const tokenService = {
-  // Create a new token (receptionist only)
-  createToken: async (doctorId, patientId) => {
+  // Create a new token for walk-in patient (receptionist only)
+  createToken: async (doctorId, patientInfo) => {
     try {
       const response = await axiosInstance.post('/api/receptionist/tokens', {
         doctorId,
-        patientId
+        patientName: patientInfo.name,
+        patientPhone: patientInfo.phone,
+        patientEmail: patientInfo.email
       });
       return response.data;
     } catch (error) {
@@ -36,7 +38,7 @@ export const tokenService = {
 
   cancelToken: async (tokenId, cancelReason = '') => {
     try {
-      const response = await axiosInstance.patch(`/api/tokens/${tokenId}/cancel`, {
+      const response = await axiosInstance.patch(`/api/receptionist/tokens/${tokenId}/cancel`, {
         cancelReason
       });
       return response.data;

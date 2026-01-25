@@ -8,6 +8,11 @@ import adminRoutes from './routes/adminRoutes.js';
 import receptionistRoutes from './routes/receptionistRoutes.js';
 import doctorRoutes from './routes/doctorRoutes.js';
 import patientRoutes from './routes/patientRoutes.js';
+import subscriptionRoutes from './routes/subscriptionRoutes.js';
+import teamRoutes from './routes/teamRoutes.js';
+import publicRoutes from './routes/publicRoutes.js';
+
+
 
 dotenv.config();
 
@@ -31,13 +36,14 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/receptionist', receptionistRoutes);
 app.use('/api/doctor', doctorRoutes);
 app.use('/api/patient', patientRoutes);
-
+app.use('/api/subscription', subscriptionRoutes);
+app.use('/api/team', teamRoutes);
+app.use('/api/track', publicRoutes); // Public tracking - no auth
 // Test route
 app.get('/', (req, res) => {
     res.json({ message: 'MERN Auth API is running!' });
 });
 
 app.listen(PORT, () => {
-    
     console.log(`Server running on port ${PORT}`);
 });

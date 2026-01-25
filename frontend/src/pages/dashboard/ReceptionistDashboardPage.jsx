@@ -1,7 +1,9 @@
 // src/pages/dashboard/ReceptionistDashboardPage.jsx
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, Plus, Calendar, User } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { RefreshCw, Plus, Calendar, User, Key } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { queueService } from '../../services/queueService';
 import { tokenService } from '../../services/tokenService';
 import { userService } from '../../services/userService';
@@ -12,11 +14,14 @@ import { Loading } from '../../components/common/Loading';
 import { Modal } from '../../components/common/Modal';
 import { TokenCard } from '../../components/queue/TokenCard';
 import { QueueStats } from '../../components/queue/QueueStats';
+import { useAuth } from '../../contexts/AuthContext';
+import { ROUTES } from '../../utils/constants';
 
 export const ReceptionistDashboardPage = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [queueData, setQueueData] = useState(null);
   const [doctors, setDoctors] = useState([]);
-  const [patients, setPatients] = useState([]);
   const [selectedDoctor, setSelectedDoctor] = useState('');
   const [selectedDate, setSelectedDate] = useState(
     new Date().toISOString().split('T')[0]
@@ -24,22 +29,16 @@ export const ReceptionistDashboardPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newToken, setNewToken] = useState({ doctorId: '', patientId: '' });
+  const [newToken, setNewToken] = useState({ doctorId: '', patientName: '', patientPhone: '', patientEmail: '' });
   const [actionLoading, setActionLoading] = useState(false);
   const [lastRefresh, setLastRefresh] = useState(new Date());
-  
-  const user = JSON.parse(localStorage.getItem('user'));
-  
-  const fetchDoctorsAndPatients = useCallback(async () => {
+
+  const fetchDoctors = useCallback(async () => {
     try {
-      const [doctorsRes, patientsRes] = await Promise.all([
-        userService.getUsersByRole('DOCTOR'),
-        userService.getUsersByRole('PATIENT')
-      ]);
-      
+      const doctorsRes = await userService.getUsersByRole('DOCTOR');
+
       if (doctorsRes.success) setDoctors(doctorsRes.data || []);
-      if (patientsRes.success) setPatients(patientsRes.data || []);
-      
+
       // Set first doctor as default
       if (doctorsRes.data && doctorsRes.data.length > 0 && !selectedDoctor) {
         setSelectedDoctor(doctorsRes.data[0]._id || doctorsRes.data[0].id);
@@ -48,10 +47,10 @@ export const ReceptionistDashboardPage = () => {
       console.error('Failed to fetch users:', err);
     }
   }, [selectedDoctor]);
-  
+
   const fetchQueue = useCallback(async () => {
     if (!selectedDoctor || !selectedDate) return;
-    
+
     try {
       setLoading(true);
       setError('');
@@ -69,38 +68,49 @@ export const ReceptionistDashboardPage = () => {
       setLoading(false);
     }
   }, [selectedDoctor, selectedDate]);
-  
+
   useEffect(() => {
-    fetchDoctorsAndPatients();
+    fetchDoctors();
   }, []);
-  
+
   useEffect(() => {
     if (selectedDoctor) {
       fetchQueue();
-      
+
       // Auto-refresh every 30 seconds
       const interval = setInterval(fetchQueue, 30000);
       return () => clearInterval(interval);
     }
   }, [selectedDoctor, selectedDate, fetchQueue]);
-  
+
+  // Show first-login reminder
+  useEffect(() => {
+    if (user?.isFirstLogin) {
+      toast('🔐 Please change your temporary password for security!', {
+        duration: 8000,
+        icon: '⚠️'
+      });
+    }
+  }, [user]);
+
   const handleCreateToken = async () => {
     if (actionLoading) return;
-    
-    if (!newToken.doctorId || !newToken.patientId) {
-      alert('Please select both doctor and patient');
+
+    if (!newToken.doctorId || !newToken.patientName) {
+      alert('Please select doctor and enter patient name');
       return;
     }
-    
+
     setActionLoading(true);
     try {
       const response = await tokenService.createToken(
         newToken.doctorId,
-        newToken.patientId
+        { name: newToken.patientName, phone: newToken.patientPhone, email: newToken.patientEmail }
       );
       if (response.success) {
         setShowCreateModal(false);
-        setNewToken({ doctorId: '', patientId: '' });
+        setNewToken({ doctorId: '', patientName: '', patientPhone: '', patientEmail: '' });
+        toast.success(`Token #${response.data.token.tokenNumber} created!`);
         await fetchQueue();
       }
     } catch (err) {
@@ -109,13 +119,13 @@ export const ReceptionistDashboardPage = () => {
       setActionLoading(false);
     }
   };
-  
+
   const handleCancelToken = async (tokenId) => {
     if (actionLoading) return;
-    
+
     const reason = prompt('Enter cancellation reason (optional):');
     if (reason === null) return; // User cancelled
-    
+
     setActionLoading(true);
     try {
       const response = await tokenService.cancelToken(tokenId, reason);
@@ -128,7 +138,7 @@ export const ReceptionistDashboardPage = () => {
       setActionLoading(false);
     }
   };
-  
+
   return (
     <Layout user={user}>
       <div className="mb-6">
@@ -137,12 +147,18 @@ export const ReceptionistDashboardPage = () => {
             <h1 className="text-3xl font-bold text-gray-900">Receptionist Dashboard</h1>
             <p className="text-gray-600 mt-1">Manage appointments and queues</p>
           </div>
-          <Button variant="primary" onClick={() => setShowCreateModal(true)}>
-            <Plus className="w-4 h-4 mr-2" />
-            Create Token
-          </Button>
+          <div className="flex space-x-2">
+            <Button variant="outline" onClick={() => navigate(ROUTES.CHANGE_PASSWORD)}>
+              <Key className="w-4 h-4 mr-2" />
+              Change Password
+            </Button>
+            <Button variant="primary" onClick={() => setShowCreateModal(true)}>
+              <Plus className="w-4 h-4 mr-2" />
+              Create Token
+            </Button>
+          </div>
         </div>
-        
+
         <Card className="mb-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
@@ -162,7 +178,7 @@ export const ReceptionistDashboardPage = () => {
                 ))}
               </select>
             </div>
-            
+
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Select Date
@@ -174,7 +190,7 @@ export const ReceptionistDashboardPage = () => {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
               />
             </div>
-            
+
             <div className="flex items-end">
               <Button
                 variant="outline"
@@ -187,7 +203,7 @@ export const ReceptionistDashboardPage = () => {
               </Button>
             </div>
           </div>
-          
+
           {lastRefresh && selectedDoctor && (
             <div className="mt-4 text-sm text-gray-500">
               Last updated: {lastRefresh.toLocaleTimeString()}
@@ -195,20 +211,20 @@ export const ReceptionistDashboardPage = () => {
           )}
         </Card>
       </div>
-      
+
       {loading && !queueData && <Loading text="Loading queue..." />}
-      
+
       {!loading && !selectedDoctor && (
         <Card className="text-center py-12">
           <User className="w-16 h-16 text-gray-400 mx-auto mb-4" />
           <p className="text-gray-600">Please select a doctor to view their queue</p>
         </Card>
       )}
-      
+
       {queueData && selectedDoctor && (
         <>
           <QueueStats summary={queueData.summary} />
-          
+
           {/* In Progress */}
           {queueData.inProgress && (
             <div className="mb-8">
@@ -220,7 +236,7 @@ export const ReceptionistDashboardPage = () => {
               </div>
             </div>
           )}
-          
+
           {/* Waiting Queue */}
           <div className="mb-8">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">
@@ -250,7 +266,7 @@ export const ReceptionistDashboardPage = () => {
               </Card>
             )}
           </div>
-          
+
           {/* Completed */}
           <div className="mb-8">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">
@@ -270,7 +286,7 @@ export const ReceptionistDashboardPage = () => {
               </Card>
             )}
           </div>
-          
+
           {/* Cancelled */}
           {queueData.cancelled && queueData.cancelled.length > 0 && (
             <div className="mb-8">
@@ -286,7 +302,7 @@ export const ReceptionistDashboardPage = () => {
           )}
         </>
       )}
-      
+
       {/* Create Token Modal */}
       <Modal
         isOpen={showCreateModal}
@@ -311,25 +327,46 @@ export const ReceptionistDashboardPage = () => {
               ))}
             </select>
           </div>
-          
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Select Patient
+              Patient Name *
             </label>
-            <select
-              value={newToken.patientId}
-              onChange={(e) => setNewToken({ ...newToken, patientId: e.target.value })}
+            <input
+              type="text"
+              value={newToken.patientName}
+              onChange={(e) => setNewToken({ ...newToken, patientName: e.target.value })}
+              placeholder="Enter patient name"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-            >
-              <option value="">Choose a patient...</option>
-              {patients.map((patient) => (
-                <option key={patient._id || patient.id} value={patient._id || patient.id}>
-                  {patient.username} - {patient.email}
-                </option>
-              ))}
-            </select>
+            />
           </div>
-          
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Patient Phone
+            </label>
+            <input
+              type="tel"
+              value={newToken.patientPhone}
+              onChange={(e) => setNewToken({ ...newToken, patientPhone: e.target.value })}
+              placeholder="Enter phone number"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Patient Email (for tracking link)
+            </label>
+            <input
+              type="email"
+              value={newToken.patientEmail}
+              onChange={(e) => setNewToken({ ...newToken, patientEmail: e.target.value })}
+              placeholder="Enter email (optional)"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+            />
+          </div>
+
           <div className="flex space-x-3 pt-4">
             <Button
               variant="ghost"

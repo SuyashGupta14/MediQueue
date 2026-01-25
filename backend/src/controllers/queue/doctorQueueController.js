@@ -2,11 +2,38 @@ import mongoose from "mongoose";
 import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
 
 /**
+ * Helper function to format token data
+ * Handles both walk-in patients (patientInfo) and registered patients (patientId)
+ */
+const formatTokenData = (token, includePosition = false, position = 0) => {
+  const isWalkIn = !token.patientId;
+
+  const data = {
+    tokenId: token._id,
+    tokenNumber: token.tokenNumber,
+    patientId: isWalkIn ? null : token.patientId._id,
+    patientName: isWalkIn ? token.patientInfo?.name : token.patientId?.username,
+    patientEmail: isWalkIn ? token.patientInfo?.email : token.patientId?.email,
+    patientPhone: isWalkIn ? token.patientInfo?.phone : null,
+    isWalkIn: isWalkIn,
+    status: token.status,
+    trackingLink: token.trackingLink,
+    createdAt: token.createdAt,
+  };
+
+  if (includePosition) {
+    data.position = position;
+  }
+
+  return data;
+};
+
+/**
  * Doctor Queue View (Today):
  * 1. Fetch doctor's tokens for today
  * 2. Separate into: IN_PROGRESS (max 1), WAITING (FIFO order), COMPLETED
  * 3. Return formatted queue data
- * 4. Read-only (no mutations)
+ * 4. Supports walk-in patients
  */
 export const getDoctorQueueToday = async (req, res) => {
   try {
@@ -47,34 +74,19 @@ export const getDoctorQueueToday = async (req, res) => {
       (token) => token.status === TOKEN_STATUS.COMPLETED
     );
 
-    // Format response
+    // Format response with walk-in patient support
     const queueData = {
       inProgress: inProgressToken
         ? {
-            tokenId: inProgressToken._id,
-            tokenNumber: inProgressToken.tokenNumber,
-            patientId: inProgressToken.patientId._id,
-            patientName: inProgressToken.patientId.username,
-            patientEmail: inProgressToken.patientId.email,
-            status: inProgressToken.status,
-            actualStartTime: inProgressToken.actualStartTime,
-          }
+          ...formatTokenData(inProgressToken),
+          actualStartTime: inProgressToken.actualStartTime,
+        }
         : null,
-      waiting: waitingTokens.map((token) => ({
-        tokenId: token._id,
-        tokenNumber: token.tokenNumber,
-        patientId: token.patientId._id,
-        patientName: token.patientId.username,
-        patientEmail: token.patientId.email,
-        status: token.status,
-        position: waitingTokens.indexOf(token) + 1,
-      })),
+      waiting: waitingTokens.map((token, index) =>
+        formatTokenData(token, true, index + 1)
+      ),
       completed: completedTokens.map((token) => ({
-        tokenId: token._id,
-        tokenNumber: token.tokenNumber,
-        patientId: token.patientId._id,
-        patientName: token.patientId.username,
-        status: token.status,
+        ...formatTokenData(token),
         actualStartTime: token.actualStartTime,
         actualEndTime: token.actualEndTime,
       })),

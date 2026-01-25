@@ -9,19 +9,23 @@ import { Button } from '../components/common/Button';
 export const HomePage = () => {
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem('user') || 'null');
-  
+
+  // If logged in, redirect to dashboard
   React.useEffect(() => {
     if (user) {
       const dashboardRoutes = {
+        [ROLES.CLINIC_OWNER]: ROUTES.CLINIC_OWNER_DASHBOARD,
         [ROLES.DOCTOR]: ROUTES.DOCTOR_DASHBOARD,
-        [ROLES.PATIENT]: ROUTES.PATIENT_DASHBOARD,
         [ROLES.RECEPTIONIST]: ROUTES.RECEPTIONIST_DASHBOARD,
         [ROLES.ADMIN]: ROUTES.ADMIN_DASHBOARD
       };
-      navigate(dashboardRoutes[user.role] || ROUTES.HOME);
+      const route = dashboardRoutes[user.role];
+      if (route) {
+        navigate(route);
+      }
     }
   }, [user, navigate]);
-  
+
   const features = [
     {
       icon: <Users className="w-12 h-12" />,
@@ -39,7 +43,7 @@ export const HomePage = () => {
       description: 'Live queue status and waiting time estimates'
     }
   ];
-  
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-teal-50 via-blue-50 to-cyan-50">
       <nav className="bg-white shadow-sm">
@@ -47,20 +51,20 @@ export const HomePage = () => {
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-2">
               <Activity className="w-8 h-8 text-teal-600" />
-              <span className="text-2xl font-bold text-teal-600">MediQueue</span>
+              <span className="text-2xl font-bold text-teal-600">MediQ</span>
             </div>
             <div className="flex items-center space-x-4">
               <Link to={ROUTES.LOGIN}>
                 <Button variant="outline">Sign In</Button>
               </Link>
-              <Link to={ROUTES.SIGNUP}>
-                <Button variant="primary">Get Started</Button>
+              <Link to={ROUTES.CLINIC_SIGNUP}>
+                <Button variant="primary">Register Clinic</Button>
               </Link>
             </div>
           </div>
         </div>
       </nav>
-      
+
       <main>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
           <div className="text-center mb-16">
@@ -73,9 +77,9 @@ export const HomePage = () => {
               management system. Reduce wait times and improve patient satisfaction.
             </p>
             <div className="mt-8 flex justify-center space-x-4">
-              <Link to={ROUTES.SIGNUP}>
+              <Link to={ROUTES.CLINIC_SIGNUP}>
                 <Button variant="primary" size="lg">
-                  Get Started Free
+                  Register Your Clinic
                 </Button>
               </Link>
               <Link to={ROUTES.LOGIN}>
@@ -85,7 +89,7 @@ export const HomePage = () => {
               </Link>
             </div>
           </div>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-20">
             {features.map((feature, index) => (
               <div
@@ -102,11 +106,11 @@ export const HomePage = () => {
           </div>
         </div>
       </main>
-      
+
       <footer className="bg-white border-t border-gray-200 mt-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <p className="text-center text-gray-600">
-            © 2025 MediQueue. Healthcare Queue Management System.
+            © 2026 MediQ. Healthcare Queue Management System.
           </p>
         </div>
       </footer>

@@ -94,25 +94,26 @@ export const startConsultation = async (req, res) => {
     }
 
     // Step 2: Mark the token as IN_PROGRESS and set actualStartTime
+    const startTime = new Date();
     const startedToken = await Token.findOneAndUpdate(
-  {
-    _id: tokenId,
-    status: TOKEN_STATUS.WAITING
-  },
-  {
-    status: TOKEN_STATUS.IN_PROGRESS,
-    actualStartTime: startTime
-  },
-  { new: true, session }
-);
+      {
+        _id: tokenId,
+        status: TOKEN_STATUS.WAITING
+      },
+      {
+        status: TOKEN_STATUS.IN_PROGRESS,
+        actualStartTime: startTime
+      },
+      { new: true, session }
+    );
 
-if (!startedToken) {
-  await session.abortTransaction();
-  return res.status(409).json({
-    success: false,
-    message: 'Token was already started by another request'
-  });
-}
+    if (!startedToken) {
+      await session.abortTransaction();
+      return res.status(409).json({
+        success: false,
+        message: 'Token was already started by another request'
+      });
+    }
 
     // Commit the transaction
     await session.commitTransaction();

@@ -19,7 +19,6 @@ export const authorizeRoles = (...allowedRoles) => {
                     message: 'Access denied. Insufficient permissions.'
                 });
             }
-
             next();
         } catch (error) {
             console.error('Role authorization error:', error);
