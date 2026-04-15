@@ -1,12 +1,12 @@
 import rateLimit from 'express-rate-limit';
 
-//Limit login attempts: 5 per 5 minutes per IP
+//Limit login attempts: 5 per 2 minutes per IP
 export const loginRateLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
+    windowMs: 2 * 60 * 1000,
     max: 5,
     message: {
         success: false,
-        message: 'Too many Login attempts. Please try again after 5 minutes.'
+        message: 'Too many Login attempts. Please try again after 2 minutes.'
     },
     standardHeaders: true,
     legacyHeaders: false,
