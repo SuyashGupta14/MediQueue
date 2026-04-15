@@ -67,7 +67,7 @@ export const TokenCard = ({
       <div className="space-y-3">
         {token.patientName && (
           <div className="flex items-start space-x-2 text-sm">
-            <User className="w-4 h-4 text-gray-500 mt-0.5 flex-shrink-0" />
+            <User className="w-4 h-4 text-gray-500 mt-0.5 shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-gray-500">Patient</p>
               <p className="font-medium text-gray-900 truncate">
@@ -84,7 +84,7 @@ export const TokenCard = ({
         
         {token.doctorName && (
           <div className="flex items-start space-x-2 text-sm">
-            <User className="w-4 h-4 text-gray-500 mt-0.5 flex-shrink-0" />
+            <User className="w-4 h-4 text-gray-500 mt-0.5 shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-gray-500">Doctor</p>
               <p className="font-medium text-gray-900 truncate">
@@ -101,7 +101,7 @@ export const TokenCard = ({
         
         {token.tokenDate && (
           <div className="flex items-start space-x-2 text-sm">
-            <Calendar className="w-4 h-4 text-gray-500 mt-0.5 flex-shrink-0" />
+            <Calendar className="w-4 h-4 text-gray-500 mt-0.5 shrink-0" />
             <div>
               <p className="text-gray-500">Date</p>
               <p className="font-medium text-gray-900">
@@ -113,7 +113,7 @@ export const TokenCard = ({
         
         {token.expectedStartTime && (
           <div className="flex items-start space-x-2 text-sm">
-            <Clock className="w-4 h-4 text-gray-500 mt-0.5 flex-shrink-0" />
+            <Clock className="w-4 h-4 text-gray-500 mt-0.5 shrink-0" />
             <div>
               <p className="text-gray-500">Expected Time</p>
               <p className="font-medium text-gray-900">
@@ -125,7 +125,7 @@ export const TokenCard = ({
         
         {token.actualStartTime && (
           <div className="flex items-start space-x-2 text-sm">
-            <Clock className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />
+            <Clock className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
             <div>
               <p className="text-gray-500">Started At</p>
               <p className="font-medium text-blue-900">
@@ -137,7 +137,7 @@ export const TokenCard = ({
         
         {token.actualEndTime && (
           <div className="flex items-start space-x-2 text-sm">
-            <Clock className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+            <Clock className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
             <div>
               <p className="text-gray-500">Ended At</p>
               <p className="font-medium text-green-900">
@@ -148,9 +148,9 @@ export const TokenCard = ({
         )}
         
         {token.cancellationReason && (
-          <div className="p-2 bg-red-50 rounded border border-red-200">
-            <p className="text-xs font-medium text-red-800">Cancellation Reason</p>
-            <p className="text-xs text-red-700 mt-1">
+          <div className="p-2 bg-orange-50 rounded border border-orange-200">
+            <p className="text-xs font-medium text-orange-800">Cancellation Reason</p>
+            <p className="text-xs text-orange-700 mt-1">
               {token.cancellationReason}
             </p>
           </div>

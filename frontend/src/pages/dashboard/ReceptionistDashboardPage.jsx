@@ -291,7 +291,7 @@ export const ReceptionistDashboardPage = () => {
                       <div key={token.tokenId}>
                         <TokenCard token={token} />
                         <Button
-                          variant="danger"
+                          variant="softDanger"
                           size="sm"
                           fullWidth
                           className="mt-2"

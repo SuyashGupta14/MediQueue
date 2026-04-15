@@ -29,8 +29,8 @@ export const QueueStats = ({ summary = {} }) => {
       label: 'Cancelled',
       value: summary.cancelledCount || 0,
       icon: XCircle,
-      color: 'text-red-600 bg-red-100',
-      borderColor: 'border-red-300'
+      color: 'text-slate-500 bg-slate-100',
+      borderColor: 'border-slate-200'
     }
   ];
 
