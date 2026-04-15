@@ -5,15 +5,16 @@ import { getUserProfile } from '../controllers/auth/getUserController.js';
 import { verifyToken } from '../middlewares/auth.js';
 import { clinicSignup, verifyEmail } from '../controllers/auth/clinicSignupController.js';
 import { changePassword } from '../controllers/auth/changePasswordController.js';
+import { loginRateLimiter, signupRateLimiter } from '../middlewares/rateLimiter.js'
 
 const router = express.Router();
 
 // Public routes
-router.post('/login', login);
+router.post('/login', loginRateLimiter, login);
 router.get('/logout', logout);
 
 // Clinic owner signup
-router.post('/clinic/signup', clinicSignup);
+router.post('/clinic/signup', signupRateLimiter, clinicSignup);
 router.get('/verify/:token', verifyEmail);
 
 // Protected routes
