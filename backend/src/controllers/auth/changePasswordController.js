@@ -1,5 +1,6 @@
 import User from '../../models/userModel.js';
 import bcrypt from 'bcryptjs';
+import { validatePasswordStrength } from '../../utils/passwordValidator.js';
 
 /**
  * Change password (for first login or general password change)
@@ -20,12 +21,15 @@ export const changePassword = async (req, res) => {
             });
         }
 
-        if (newPassword.length < 6) {
+        // Password strength validation
+        const { isValid, errors } = validatePasswordStrength(newPassword);
+        if (!isValid) {
             return res.status(400).json({
                 success: false,
-                message: 'New password must be at least 6 characters'
+                message: `Weak password: ${errors.join(', ')}`
             });
         }
+
 
         // Find user
         const user = await User.findById(userId);

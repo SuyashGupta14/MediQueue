@@ -1,5 +1,6 @@
 import cron from 'node-cron';
 import Token from '../models/tokenModel.js';
+
 /**
  * Token Retention Policy: Delete all tokens older than 60 days
  * Runs every day at midnight (00:00)
