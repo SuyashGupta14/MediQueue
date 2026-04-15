@@ -76,7 +76,7 @@ export const ClinicSignupPage = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-teal-50 to-blue-50 flex items-center justify-center px-4 py-8">
+        <div className="min-h-screen bg-linear-to-br from-teal-50 to-blue-50 flex items-center justify-center px-4 py-8">
             <div className="max-w-md w-full">
                 <div className="text-center mb-8">
                     <div className="flex justify-center mb-4">

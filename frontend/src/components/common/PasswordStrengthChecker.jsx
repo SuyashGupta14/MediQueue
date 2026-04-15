@@ -27,8 +27,8 @@ export const PasswordStrengthChecker = ({ password }) => {
                     return (
                         <li key={rule.label} className="flex items-center gap-2 text-xs">
                             {passed
-                                ? <CheckCircle className="w-3.5 h-3.5 text-green-500 flex-shrink-0" />
-                                : <XCircle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+                                ? <CheckCircle className="w-3.5 h-3.5 text-green-500 shrink-0" />
+                                : <XCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />
                             }
                             <span className={passed ? 'text-green-700' : 'text-red-500'}>
                                 {rule.label}
