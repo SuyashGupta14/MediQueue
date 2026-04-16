@@ -15,11 +15,11 @@ import { recalculateExpectedTimesForWaitingTokens } from "../../utils/queueTimeC
  *    - DOCTOR → token.doctorId === req.user.id
  *    - RECEPTIONIST → allowed
  * 6. Verify token belongs to today's queue
- * 7. Update token status to CANCELLED with optional cancelReason
+ * 7. DELETE the token (or mark as CANCELLED and allow rebooking)
  * 8. Recalculate expected wait time and expected start time for:
  *    All remaining WAITING tokens of the same doctor on that day
  * 9. Commit the transaction
- * 10. Return updated queue summary
+ * 10. Return success response
  */
 export const cancelToken = async (req, res) => {
   const session = await mongoose.startSession();
@@ -121,20 +121,20 @@ export const cancelToken = async (req, res) => {
       });
     }
 
-    // Step 2: Update token status to CANCELLED
-    const cancelledToken = await Token.findOneAndUpdate(
-      {
-        _id: tokenId,
-        status: TOKEN_STATUS.WAITING,
-      },
-      {
-        status: TOKEN_STATUS.CANCELLED,
-        cancelReason: cancelReason || null,
-      },
-      { new: true, session }
-    );
+    // Store token details before deletion for response
+    const tokenDetails = {
+      tokenId: token._id,
+      tokenNumber: token.tokenNumber,
+      doctorId: token.doctorId,
+      patientId: token.patientId,
+      tokenDate: token.tokenDate,
+      cancelReason: cancelReason || null,
+    };
 
-    if (!cancelledToken) {
+    // Step 2: DELETE the token completely (allows patient to rebook)
+    const deletedToken = await Token.findByIdAndDelete(tokenId).session(session);
+
+    if (!deletedToken) {
       await session.abortTransaction();
       return res.status(409).json({
         success: false,
@@ -154,7 +154,6 @@ export const cancelToken = async (req, res) => {
     }
 
     // Step 4: Recalculate expected times for all remaining WAITING tokens
-    // (cancelled tokens are automatically excluded since they're no longer WAITING)
     await recalculateExpectedTimesForWaitingTokens(
       token.doctorId,
       token.tokenDate,
@@ -168,15 +167,16 @@ export const cancelToken = async (req, res) => {
     // Success Response
     return res.status(200).json({
       success: true,
-      message: "Token cancelled successfully",
+      message: "Token cancelled successfully. Patient can now book a new token.",
       data: {
         cancelledToken: {
-          tokenId: cancelledToken._id,
-          tokenNumber: cancelledToken.tokenNumber,
-          status: cancelledToken.status,
-          cancelReason: cancelledToken.cancelReason,
+          tokenId: tokenDetails.tokenId,
+          tokenNumber: tokenDetails.tokenNumber,
+          status: 'DELETED',
+          cancelReason: tokenDetails.cancelReason,
         },
         queueUpdated: true,
+        patientCanRebook: true,
       },
     });
   } catch (error) {

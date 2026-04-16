@@ -127,11 +127,11 @@ export const getReceptionistQueue = async (req, res) => {
         cancelReason: token.cancelReason,
       })),
       summary: {
-        totalTokens: tokens.length,
-        inProgressCount: inProgressToken ? 1 : 0,
-        waitingCount: waitingTokens.length,
-        completedCount: completedTokens.length,
-        cancelledCount: cancelledTokens.length,
+        total: tokens.length,
+        waiting: waitingTokens.length,
+        inProgress: inProgressToken ? 1 : 0,
+        completed: completedTokens.length,
+        cancelled: cancelledTokens.length,
       },
     };
 

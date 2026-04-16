@@ -1,5 +1,3 @@
-// src/pages/dashboard/ReceptionistDashboardPage.jsx
-
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RefreshCw, Plus, Calendar, User, Key } from 'lucide-react';
@@ -24,10 +22,10 @@ export const ReceptionistDashboardPage = () => {
   const [doctors, setDoctors] = useState([]);
   const [selectedDoctor, setSelectedDoctor] = useState('');
   const [selectedDate, setSelectedDate] = useState(
-    new Date().toISOString().split('T')[0]
+    new Date().toISOString().split("T")[0]
   );
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newToken, setNewToken] = useState({ doctorId: '', patientName: '', patientPhone: '', patientEmail: '' });
   const [actionLoading, setActionLoading] = useState(false);
@@ -41,10 +39,24 @@ export const ReceptionistDashboardPage = () => {
 
       // Set first doctor as default
       if (doctorsRes.data && doctorsRes.data.length > 0 && !selectedDoctor) {
-        setSelectedDoctor(doctorsRes.data[0]._id || doctorsRes.data[0].id);
+        const firstDoctorId = doctorsRes.data[0]._id || doctorsRes.data[0].id;
+        setSelectedDoctor(firstDoctorId);
+        console.log("✅ Selected first doctor:", firstDoctorId);
       }
     } catch (err) {
-      console.error('Failed to fetch users:', err);
+      console.error("❌ Failed to fetch users:", err);
+      console.error("Error details:", {
+        message: err.message,
+        response: err.response?.data,
+        status: err.response?.status,
+      });
+
+      setErrorDetails({
+        title: "Failed to Load Users",
+        message: err.response?.data?.message || err.message,
+        details: JSON.stringify(err.response?.data || err, null, 2),
+        timestamp: new Date().toISOString(),
+      });
     }
   }, [selectedDoctor]);
 
@@ -52,18 +64,40 @@ export const ReceptionistDashboardPage = () => {
     if (!selectedDoctor || !selectedDate) return;
 
     try {
+      console.log("🔍 Fetching queue for:", { selectedDoctor, selectedDate });
       setLoading(true);
-      setError('');
+      setError("");
+
       const response = await queueService.getReceptionistQueue(
         selectedDoctor,
         selectedDate
       );
+
+      console.log("✅ Queue response:", response);
+
       if (response.success) {
         setQueueData(response.data);
         setLastRefresh(new Date());
+        console.log("✅ Queue data loaded successfully");
+      } else {
+        console.error("❌ Queue fetch failed:", response);
+        setError(response.message || "Failed to fetch queue");
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to fetch queue data');
+      console.error("❌ Queue fetch error:", err);
+      console.error("Error details:", {
+        message: err.message,
+        response: err.response?.data,
+        status: err.response?.status,
+      });
+
+      setError(err.response?.data?.message || "Failed to fetch queue data");
+      setErrorDetails({
+        title: "Failed to Load Queue",
+        message: err.response?.data?.message || err.message,
+        details: JSON.stringify(err.response?.data || err, null, 2),
+        timestamp: new Date().toISOString(),
+      });
     } finally {
       setLoading(false);
     }
@@ -102,19 +136,65 @@ export const ReceptionistDashboardPage = () => {
     }
 
     setActionLoading(true);
+
     try {
+      console.log("📤 Sending create token request...");
+      console.log("Doctor ID:", newToken.doctorId);
+      console.log("Patient ID:", newToken.patientId);
+
       const response = await tokenService.createToken(
         newToken.doctorId,
         { name: newToken.patientName, phone: newToken.patientPhone, email: newToken.patientEmail }
       );
+
+      console.log("✅ Create token response:", response);
+
       if (response.success) {
+        console.log("✅ Token created successfully:", response.data);
         setShowCreateModal(false);
         setNewToken({ doctorId: '', patientName: '', patientPhone: '', patientEmail: '' });
         toast.success(`Token #${response.data.token.tokenNumber} created!`);
         await fetchQueue();
+
+        // Show success message
+        alert(
+          `✅ Token created successfully! Token #${response.data?.token?.tokenNumber}`
+        );
+      } else {
+        console.error("❌ Token creation failed:", response);
+        throw new Error(response.message || "Token creation failed");
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to create token');
+      console.error("❌ Create token error:", err);
+      console.error("Full error object:", {
+        message: err.message,
+        response: err.response?.data,
+        status: err.response?.status,
+        config: err.config,
+      });
+
+      // Detailed error information
+      const errorInfo = {
+        title: "Failed to Create Token",
+        message: err.response?.data?.message || err.message,
+        status: err.response?.status,
+        endpoint: err.config?.url,
+        method: err.config?.method,
+        requestData: {
+          doctorId: newToken.doctorId,
+          patientId: newToken.patientId,
+        },
+        responseData: err.response?.data,
+        timestamp: new Date().toISOString(),
+      };
+
+      console.error("📋 Error details:", errorInfo);
+
+      setErrorDetails(errorInfo);
+      setShowErrorModal(true);
+
+      // Also show alert
+      alert(`❌ Failed to create token: ${errorInfo.message}`);
     } finally {
       setActionLoading(false);
     }
@@ -144,7 +224,9 @@ export const ReceptionistDashboardPage = () => {
       <div className="mb-6">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Receptionist Dashboard</h1>
+            <h1 className="text-3xl font-bold text-gray-900">
+              Receptionist Dashboard
+            </h1>
             <p className="text-gray-600 mt-1">Manage appointments and queues</p>
           </div>
           <div className="flex space-x-2">
@@ -163,20 +245,31 @@ export const ReceptionistDashboardPage = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Select Doctor
+                Select Doctor ({doctors.length} available)
               </label>
               <select
                 value={selectedDoctor}
-                onChange={(e) => setSelectedDoctor(e.target.value)}
+                onChange={(e) => {
+                  console.log("Selected doctor:", e.target.value);
+                  setSelectedDoctor(e.target.value);
+                }}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
               >
                 <option value="">Choose a doctor...</option>
                 {doctors.map((doctor) => (
-                  <option key={doctor._id || doctor.id} value={doctor._id || doctor.id}>
+                  <option
+                    key={doctor._id || doctor.id}
+                    value={doctor._id || doctor.id}
+                  >
                     {doctor.username} - {doctor.email}
                   </option>
                 ))}
               </select>
+              {doctors.length === 0 && (
+                <p className="text-xs text-red-600 mt-1">
+                  ⚠️ No doctors found. Check console for errors.
+                </p>
+              )}
             </div>
 
             <div>
@@ -186,7 +279,10 @@ export const ReceptionistDashboardPage = () => {
               <input
                 type="date"
                 value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
+                onChange={(e) => {
+                  console.log("Selected date:", e.target.value);
+                  setSelectedDate(e.target.value);
+                }}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
               />
             </div>
@@ -198,7 +294,9 @@ export const ReceptionistDashboardPage = () => {
                 onClick={fetchQueue}
                 disabled={loading || !selectedDoctor}
               >
-                <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+                <RefreshCw
+                  className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`}
+                />
                 Refresh Queue
               </Button>
             </div>
@@ -217,7 +315,9 @@ export const ReceptionistDashboardPage = () => {
       {!loading && !selectedDoctor && (
         <Card className="text-center py-12">
           <User className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-          <p className="text-gray-600">Please select a doctor to view their queue</p>
+          <p className="text-gray-600">
+            Please select a doctor to view their queue
+          </p>
         </Card>
       )}
 
@@ -262,7 +362,9 @@ export const ReceptionistDashboardPage = () => {
               </div>
             ) : (
               <Card>
-                <p className="text-center text-gray-500 py-8">No patients waiting</p>
+                <p className="text-center text-gray-500 py-8">
+                  No patients waiting
+                </p>
               </Card>
             )}
           </div>
@@ -312,20 +414,31 @@ export const ReceptionistDashboardPage = () => {
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Select Doctor
+              Select Doctor ({doctors.length} available)
             </label>
             <select
               value={newToken.doctorId}
-              onChange={(e) => setNewToken({ ...newToken, doctorId: e.target.value })}
+              onChange={(e) => {
+                console.log("Modal - Selected doctor:", e.target.value);
+                setNewToken({ ...newToken, doctorId: e.target.value });
+              }}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
             >
               <option value="">Choose a doctor...</option>
               {doctors.map((doctor) => (
-                <option key={doctor._id || doctor.id} value={doctor._id || doctor.id}>
+                <option
+                  key={doctor._id || doctor.id}
+                  value={doctor._id || doctor.id}
+                >
                   {doctor.username} - {doctor.email}
                 </option>
               ))}
             </select>
+            {doctors.length === 0 && (
+              <p className="text-xs text-red-600 mt-1">
+                ⚠️ No doctors available. Please contact admin.
+              </p>
+            )}
           </div>
 
           <div>
@@ -380,9 +493,11 @@ export const ReceptionistDashboardPage = () => {
               variant="primary"
               fullWidth
               onClick={handleCreateToken}
-              disabled={actionLoading}
+              disabled={
+                actionLoading || !newToken.doctorId || !newToken.patientId
+              }
             >
-              {actionLoading ? 'Creating...' : 'Create Token'}
+              {actionLoading ? "Creating..." : "Create Token"}
             </Button>
           </div>
         </div>

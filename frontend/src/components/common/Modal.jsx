@@ -39,8 +39,7 @@ export const Modal = ({
     sm: 'max-w-md',
     md: 'max-w-lg',
     lg: 'max-w-2xl',
-    xl: 'max-w-4xl',
-    full: 'max-w-full mx-4'
+    xl: 'max-w-4xl'
   };
 
   return (
@@ -48,11 +47,7 @@ export const Modal = ({
       {/* Background overlay */}
       <div
         className="fixed inset-0 bg-black/50"
-        onClick={onClose}
       />
-
-      {/* Modal panel */}
-      <div
         className={`relative bg-white rounded-lg shadow-xl ${sizes[size]} w-full mx-4 ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -80,6 +75,7 @@ export const Modal = ({
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
