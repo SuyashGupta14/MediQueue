@@ -3,7 +3,7 @@ import Clinic from '../../models/clinicModel.js';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { sendVerificationEmail } from '../../services/email/emailService.js';
-
+import { validatePasswordStrength } from '../../utils/passwordValidator.js';
 /**
  * Clinic Owner Signup
  * Creates both a clinic and the owner user in one transaction
@@ -29,6 +29,14 @@ export const clinicSignup = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: 'Please provide owner name, email, password, and clinic name'
+            });
+        }
+        //Password Strength validation 
+        const { isValid, errors } = validatePasswordStrength(password);
+        if (!isValid) {
+            return res.status(400).json({
+                success: false,
+                message: `Weak password: ${errors.join(', ')}`
             });
         }
 

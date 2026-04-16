@@ -17,6 +17,7 @@ export const Button = ({
     primary: 'bg-teal-600 hover:bg-teal-700 text-white focus:ring-teal-500 disabled:bg-teal-400',
     outline: 'border border-gray-300 text-gray-700 hover:bg-gray-50 focus:ring-gray-500 disabled:bg-gray-100',
     danger: 'bg-red-600 hover:bg-red-700 text-white focus:ring-red-500 disabled:bg-red-400',
+    softDanger: 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 focus:ring-rose-300 disabled:opacity-50',
     ghost: 'text-gray-700 hover:bg-gray-100 focus:ring-gray-500 disabled:text-gray-400'
   };
   

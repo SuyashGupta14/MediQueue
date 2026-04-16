@@ -11,7 +11,7 @@ import patientRoutes from './routes/patientRoutes.js';
 import subscriptionRoutes from './routes/subscriptionRoutes.js';
 import teamRoutes from './routes/teamRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
-
+import { startTokenCleanupJob } from './jobs/tokenCleanupJob.js';
 
 
 dotenv.config();
@@ -22,6 +22,7 @@ const PORT = process.env.PORT || 5000;
 // Connect to MongoDB
 connectDB();
 
+startTokenCleanupJob();
 // Middleware
 app.use(cors({
     origin: 'http://localhost:5173', // Vite default port

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react';
+import { PasswordStrengthChecker, validatePasswordStrength } from '../../components/common/PasswordStrengthChecker';
 import { Button } from '../../components/common/Button';
 import axios from '../../utils/axios';
 
@@ -35,8 +36,9 @@ export const ChangePasswordPage = () => {
             setError('Passwords do not match');
             return;
         }
-        if (formData.newPassword.length < 6) {
-            setError('Password must be at least 6 characters');
+        const { isValid, errors } = validatePasswordStrength(formData.newPassword);
+        if (!isValid) {
+            setError(`Weak password: ${errors.join(', ')}`);
             return;
         }
 
@@ -106,6 +108,7 @@ export const ChangePasswordPage = () => {
                             {showPassword.new ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                         </button>
                     </div>
+                    <PasswordStrengthChecker password={formData.newPassword} />
 
                     <div className="relative">
                         <label className="block text-sm font-medium text-gray-700 mb-1">Confirm New Password</label>

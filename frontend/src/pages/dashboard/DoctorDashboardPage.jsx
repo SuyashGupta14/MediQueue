@@ -2,7 +2,37 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RefreshCw, Clock, CheckCircle, XCircle, Key } from 'lucide-react';
+import { RefreshCw, Clock, CheckCircle, XCircle, Key, ChevronLeft, ChevronRight } from 'lucide-react';
+
+const PAGE_SIZE = 12;
+
+const Pagination = ({ page, total, onPrev, onNext }) => {
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  if (totalPages <= 1) return null;
+  return (
+    <div className="flex items-center justify-between mt-4 px-1">
+      <span className="text-sm text-gray-500">
+        Page {page} of {totalPages} &nbsp;·&nbsp; {total} total
+      </span>
+      <div className="flex gap-2">
+        <button
+          onClick={onPrev}
+          disabled={page === 1}
+          className="flex items-center gap-1 px-3 py-1.5 text-sm border border-gray-300 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+        >
+          <ChevronLeft className="w-4 h-4" /> Prev
+        </button>
+        <button
+          onClick={onNext}
+          disabled={page >= totalPages}
+          className="flex items-center gap-1 px-3 py-1.5 text-sm border border-gray-300 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+        >
+          Next <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+};
 import toast from 'react-hot-toast';
 import { queueService } from '../../services/queueService';
 import { tokenService } from '../../services/tokenService';
@@ -25,6 +55,8 @@ export const DoctorDashboardPage = () => {
   const [error, setError] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
   const [lastRefresh, setLastRefresh] = useState(new Date());
+  const [waitingPage, setWaitingPage] = useState(1);
+  const [completedPage, setCompletedPage] = useState(1);
 
   const fetchQueue = useCallback(async () => {
     try {
@@ -171,16 +203,26 @@ export const DoctorDashboardPage = () => {
           Waiting Queue ({queueData?.waiting?.length || 0})
         </h2>
         {queueData?.waiting && queueData.waiting.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {queueData.waiting.map((token) => (
-              <TokenCard
-                key={token.tokenId}
-                token={token}
-                showActions={!queueData.inProgress}
-                onStart={handleStartConsultation}
-              />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {queueData.waiting
+                .slice((waitingPage - 1) * PAGE_SIZE, waitingPage * PAGE_SIZE)
+                .map((token) => (
+                  <TokenCard
+                    key={token.tokenId}
+                    token={token}
+                    showActions={!queueData.inProgress}
+                    onStart={handleStartConsultation}
+                  />
+                ))}
+            </div>
+            <Pagination
+              page={waitingPage}
+              total={queueData.waiting.length}
+              onPrev={() => setWaitingPage(p => p - 1)}
+              onNext={() => setWaitingPage(p => p + 1)}
+            />
+          </>
         ) : (
           <Card>
             <p className="text-center text-gray-500 py-8">
@@ -197,11 +239,21 @@ export const DoctorDashboardPage = () => {
           Completed Today ({queueData?.completed?.length || 0})
         </h2>
         {queueData?.completed && queueData.completed.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {queueData.completed.map((token) => (
-              <TokenCard key={token.tokenId} token={token} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {queueData.completed
+                .slice((completedPage - 1) * PAGE_SIZE, completedPage * PAGE_SIZE)
+                .map((token) => (
+                  <TokenCard key={token.tokenId} token={token} />
+                ))}
+            </div>
+            <Pagination
+              page={completedPage}
+              total={queueData.completed.length}
+              onPrev={() => setCompletedPage(p => p - 1)}
+              onNext={() => setCompletedPage(p => p + 1)}
+            />
+          </>
         ) : (
           <Card>
             <p className="text-center text-gray-500 py-8">

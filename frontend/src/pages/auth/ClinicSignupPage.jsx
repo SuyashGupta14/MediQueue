@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Activity, Building2, User, Mail, Lock, Phone } from 'lucide-react';
+import { PasswordStrengthChecker, validatePasswordStrength } from '../../components/common/PasswordStrengthChecker';
 import { Button } from '../../components/common/Button';
 import { ROUTES } from '../../utils/constants';
 import { useAuth } from '../../contexts/AuthContext';
@@ -47,8 +48,9 @@ export const ClinicSignupPage = () => {
             return;
         }
 
-        if (formData.password.length < 6) {
-            setError('Password must be at least 6 characters');
+        const { isValid, errors } = validatePasswordStrength(formData.password);
+        if (!isValid) {
+            setError(`Weak password: ${errors.join(', ')}`);
             return;
         }
 
@@ -74,7 +76,7 @@ export const ClinicSignupPage = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-teal-50 to-blue-50 flex items-center justify-center px-4 py-8">
+        <div className="min-h-screen bg-linear-to-br from-teal-50 to-blue-50 flex items-center justify-center px-4 py-8">
             <div className="max-w-md w-full">
                 <div className="text-center mb-8">
                     <div className="flex justify-center mb-4">
@@ -187,11 +189,11 @@ export const ClinicSignupPage = () => {
                                     value={formData.password}
                                     onChange={handleChange}
                                     required
-                                    minLength={6}
                                     className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
                                     placeholder="••••••••"
                                 />
                             </div>
+                            <PasswordStrengthChecker password={formData.password} />
                         </div>
 
                         {/* Confirm Password */}

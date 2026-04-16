@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RefreshCw, Plus, Calendar, User, Key } from 'lucide-react';
+import { RefreshCw, Plus, Calendar, User, Key, ChevronLeft, ChevronRight } from 'lucide-react';
+
+const PAGE_SIZE = 12;
 import toast from 'react-hot-toast';
 import { queueService } from '../../services/queueService';
 import { tokenService } from '../../services/tokenService';
@@ -14,6 +16,34 @@ import { TokenCard } from '../../components/queue/TokenCard';
 import { QueueStats } from '../../components/queue/QueueStats';
 import { useAuth } from '../../contexts/AuthContext';
 import { ROUTES } from '../../utils/constants';
+
+const Pagination = ({ page, total, onPrev, onNext }) => {
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  if (totalPages <= 1) return null;
+  return (
+    <div className="flex items-center justify-between mt-4 px-1">
+      <span className="text-sm text-gray-500">
+        Page {page} of {totalPages} &nbsp;·&nbsp; {total} total
+      </span>
+      <div className="flex gap-2">
+        <button
+          onClick={onPrev}
+          disabled={page === 1}
+          className="flex items-center gap-1 px-3 py-1.5 text-sm border border-gray-300 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+        >
+          <ChevronLeft className="w-4 h-4" /> Prev
+        </button>
+        <button
+          onClick={onNext}
+          disabled={page >= totalPages}
+          className="flex items-center gap-1 px-3 py-1.5 text-sm border border-gray-300 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 transition-colors"
+        >
+          Next <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+};
 
 export const ReceptionistDashboardPage = () => {
   const { user } = useAuth();
@@ -30,6 +60,9 @@ export const ReceptionistDashboardPage = () => {
   const [newToken, setNewToken] = useState({ doctorId: '', patientName: '', patientPhone: '', patientEmail: '' });
   const [actionLoading, setActionLoading] = useState(false);
   const [lastRefresh, setLastRefresh] = useState(new Date());
+  const [waitingPage, setWaitingPage] = useState(1);
+  const [completedPage, setCompletedPage] = useState(1);
+  const [cancelledPage, setCancelledPage] = useState(1);
 
   const fetchDoctors = useCallback(async () => {
     try {
@@ -106,6 +139,13 @@ export const ReceptionistDashboardPage = () => {
   useEffect(() => {
     fetchDoctors();
   }, []);
+
+  // Reset pagination when doctor or date changes
+  useEffect(() => {
+    setWaitingPage(1);
+    setCompletedPage(1);
+    setCancelledPage(1);
+  }, [selectedDoctor, selectedDate]);
 
   useEffect(() => {
     if (selectedDoctor) {
@@ -343,23 +383,33 @@ export const ReceptionistDashboardPage = () => {
               Waiting Queue ({queueData.waiting?.length || 0})
             </h2>
             {queueData.waiting && queueData.waiting.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {queueData.waiting.map((token) => (
-                  <div key={token.tokenId}>
-                    <TokenCard token={token} />
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      fullWidth
-                      className="mt-2"
-                      onClick={() => handleCancelToken(token.tokenId)}
-                      disabled={actionLoading}
-                    >
-                      Cancel Token
-                    </Button>
-                  </div>
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {queueData.waiting
+                    .slice((waitingPage - 1) * PAGE_SIZE, waitingPage * PAGE_SIZE)
+                    .map((token) => (
+                      <div key={token.tokenId}>
+                        <TokenCard token={token} />
+                        <Button
+                          variant="softDanger"
+                          size="sm"
+                          fullWidth
+                          className="mt-2"
+                          onClick={() => handleCancelToken(token.tokenId)}
+                          disabled={actionLoading}
+                        >
+                          Cancel Token
+                        </Button>
+                      </div>
+                    ))}
+                </div>
+                <Pagination
+                  page={waitingPage}
+                  total={queueData.waiting.length}
+                  onPrev={() => setWaitingPage(p => p - 1)}
+                  onNext={() => setWaitingPage(p => p + 1)}
+                />
+              </>
             ) : (
               <Card>
                 <p className="text-center text-gray-500 py-8">
@@ -375,11 +425,21 @@ export const ReceptionistDashboardPage = () => {
               Completed ({queueData.completed?.length || 0})
             </h2>
             {queueData.completed && queueData.completed.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {queueData.completed.map((token) => (
-                  <TokenCard key={token.tokenId} token={token} />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {queueData.completed
+                    .slice((completedPage - 1) * PAGE_SIZE, completedPage * PAGE_SIZE)
+                    .map((token) => (
+                      <TokenCard key={token.tokenId} token={token} />
+                    ))}
+                </div>
+                <Pagination
+                  page={completedPage}
+                  total={queueData.completed.length}
+                  onPrev={() => setCompletedPage(p => p - 1)}
+                  onNext={() => setCompletedPage(p => p + 1)}
+                />
+              </>
             ) : (
               <Card>
                 <p className="text-center text-gray-500 py-8">
@@ -396,10 +456,18 @@ export const ReceptionistDashboardPage = () => {
                 Cancelled ({queueData.cancelled.length})
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {queueData.cancelled.map((token) => (
-                  <TokenCard key={token.tokenId} token={token} />
-                ))}
+                {queueData.cancelled
+                  .slice((cancelledPage - 1) * PAGE_SIZE, cancelledPage * PAGE_SIZE)
+                  .map((token) => (
+                    <TokenCard key={token.tokenId} token={token} />
+                  ))}
               </div>
+              <Pagination
+                page={cancelledPage}
+                total={queueData.cancelled.length}
+                onPrev={() => setCancelledPage(p => p - 1)}
+                onNext={() => setCancelledPage(p => p + 1)}
+              />
             </div>
           )}
         </>
