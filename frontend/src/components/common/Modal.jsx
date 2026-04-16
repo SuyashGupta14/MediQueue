@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import ReactDOM from 'react-dom';
 import { X } from 'lucide-react';
 
 export const Modal = ({
@@ -42,12 +43,14 @@ export const Modal = ({
     xl: 'max-w-4xl'
   };
 
-  return (
+  return ReactDOM.createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       {/* Background overlay */}
       <div
         className="fixed inset-0 bg-black/50"
+        onClick={onClose}
       />
+      <div
         className={`relative bg-white rounded-lg shadow-xl ${sizes[size]} w-full mx-4 ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
