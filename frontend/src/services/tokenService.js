@@ -14,7 +14,7 @@ export const tokenService = {
     } catch (error) {
       throw error;
     }
-  },g
+  },
 
   // Start consultation (doctor only)
   startConsultation: async (tokenId) => {

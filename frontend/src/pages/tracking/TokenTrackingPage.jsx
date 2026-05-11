@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { RefreshCw, Clock, User, Building2, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 import axiosInstance from '../../utils/axios';
+import { useTrackingSocket } from '../../hooks/useTrackingSocket';
 
 // Status badge component
 const StatusBadge = ({ status }) => {
@@ -43,6 +44,12 @@ export const TokenTrackingPage = () => {
     const [error, setError] = useState('');
     const [lastRefresh, setLastRefresh] = useState(new Date());
 
+    // Real-time tracking updates via Socket.io
+    useTrackingSocket(slug, (trackingData) => {
+        setData(trackingData);
+        setLastRefresh(new Date());
+    });
+
     const fetchStatus = useCallback(async () => {
         try {
             setLoading(true);
@@ -61,10 +68,7 @@ export const TokenTrackingPage = () => {
 
     useEffect(() => {
         fetchStatus();
-
-        // Auto-refresh every 30 seconds for live updates
-        const interval = setInterval(fetchStatus, 30000);
-        return () => clearInterval(interval);
+        // Socket.io will handle real-time updates, no need for polling
     }, [fetchStatus]);
 
     // Loading state
@@ -213,7 +217,7 @@ export const TokenTrackingPage = () => {
                                 Refresh Status
                             </button>
                             <p className="text-center text-gray-500 text-xs mt-2">
-                                Auto-refreshes every 30 seconds • Last: {lastRefresh.toLocaleTimeString()}
+                                Live updates • Last: {lastRefresh.toLocaleTimeString()}
                             </p>
                         </div>
                     )}

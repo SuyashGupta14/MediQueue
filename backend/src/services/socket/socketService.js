@@ -10,6 +10,20 @@ import { ROLES } from '../../utils/roles.js';
 let io = null;
 
 /**
+ * Helper: Parse JWT from httpOnly cookies
+ */
+const getTokenFromCookies = (cookieHeader) => {
+  if (!cookieHeader) return null;
+  const cookies = cookieHeader.split(';').reduce((acc, cookie) => {
+    const [key, value] = cookie.trim().split('=');
+    acc[key] = value;
+    return acc;
+  }, {});
+  // Try 'token' first, then 'accessToken' for fallback
+  return cookies['token'] || cookies['accessToken'];
+};
+
+/**
  * Initialize Socket.io with the HTTP server
  */
 export const initializeSocket = (httpServer) => {
@@ -27,25 +41,38 @@ export const initializeSocket = (httpServer) => {
   // Authentication middleware
   io.use(async (socket, next) => {
     try {
-      const token = socket.handshake.auth.token || socket.handshake.query.token;
+      // Debug: Log incoming headers
+      const cookieHeader = socket.handshake.headers.cookie;
+      console.log(`[Socket Auth] Cookie header:`, cookieHeader);
+      
+      // Try to get token from auth, query, or cookies (in order of priority)
+      const token = 
+        socket.handshake.auth.token || 
+        socket.handshake.query.token ||
+        getTokenFromCookies(cookieHeader);
+      
+      console.log(`[Socket Auth] Token found:`, !!token, `Length: ${token?.length || 0}`);
       
       if (!token) {
         // Allow public connections (for tracking) without token
         socket.user = null;
+        console.log(`[Socket Auth] Connection allowed without token: ${socket.id}`);
         return next();
       }
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const decoded = jwt.verify(token, process.env.TOKEN_SECRET || process.env.JWT_SECRET);
       socket.user = {
         id: decoded.id,
         role: decoded.role,
         clinicId: decoded.clinicId,
       };
       
+      console.log(`[Socket Auth] User authenticated: ${socket.user.id}, Role: ${socket.user.role}, Clinic: ${socket.user.clinicId}`);
       next();
     } catch (error) {
       // Don't block connection for invalid tokens on public routes
       // Controllers will handle authorization
+      console.log(`[Socket Auth] Token verification failed: ${error.message}, allowing public access`);
       socket.user = null;
       next();
     }
@@ -96,21 +123,18 @@ export const getIO = () => {
 export const broadcastTokenCreated = (clinicId, doctorId, tokenData) => {
   const ioInstance = getIO();
   
-  // Broadcast to clinic room (admins, receptionists, clinic owners)
-  ioInstance.to(`clinic:${clinicId}`).emit('token:created', {
+  const payload = {
     type: 'TOKEN_CREATED',
     data: tokenData,
     doctorId,
     timestamp: new Date().toISOString(),
-  });
+  };
+
+  // Broadcast to clinic room (admins, receptionists, clinic owners)
+  ioInstance.to(`clinic:${clinicId}`).emit('token:created', payload);
 
   // Broadcast to specific doctor's room
-  ioInstance.to(`doctor:${doctorId}`).emit('queue:updated', {
-    type: 'QUEUE_UPDATED',
-    action: 'TOKEN_CREATED',
-    data: tokenData,
-    timestamp: new Date().toISOString(),
-  });
+  ioInstance.to(`doctor:${doctorId}`).emit('token:created', payload);
 };
 
 /**
@@ -130,11 +154,7 @@ export const broadcastConsultationStarted = (clinicId, doctorId, tokenData, next
   };
 
   ioInstance.to(`clinic:${clinicId}`).emit('consultation:started', payload);
-  ioInstance.to(`doctor:${doctorId}`).emit('queue:updated', {
-    ...payload,
-    type: 'QUEUE_UPDATED',
-    action: 'CONSULTATION_STARTED',
-  });
+  ioInstance.to(`doctor:${doctorId}`).emit('consultation:started', payload);
 };
 
 /**
@@ -155,11 +175,7 @@ export const broadcastConsultationEnded = (clinicId, doctorId, completedToken, n
   };
 
   ioInstance.to(`clinic:${clinicId}`).emit('consultation:ended', payload);
-  ioInstance.to(`doctor:${doctorId}`).emit('queue:updated', {
-    ...payload,
-    type: 'QUEUE_UPDATED',
-    action: 'CONSULTATION_ENDED',
-  });
+  ioInstance.to(`doctor:${doctorId}`).emit('consultation:ended', payload);
 };
 
 /**
@@ -176,11 +192,7 @@ export const broadcastTokenCancelled = (clinicId, doctorId, cancelledTokenData) 
   };
 
   ioInstance.to(`clinic:${clinicId}`).emit('token:cancelled', payload);
-  ioInstance.to(`doctor:${doctorId}`).emit('queue:updated', {
-    ...payload,
-    type: 'QUEUE_UPDATED',
-    action: 'TOKEN_CANCELLED',
-  });
+  ioInstance.to(`doctor:${doctorId}`).emit('token:cancelled', payload);
 };
 
 /**
