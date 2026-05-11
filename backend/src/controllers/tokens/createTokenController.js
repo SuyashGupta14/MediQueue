@@ -5,6 +5,10 @@ import Clinic from "../../models/clinicModel.js";
 import { ROLES } from "../../utils/roles.js";
 import crypto from "crypto";
 import { sendTrackingLinkEmail } from "../../services/email/emailService.js";
+import {
+  broadcastTokenCreated,
+  broadcastMetricsUpdate,
+} from "../../services/socket/socketService.js";
 
 /**
  * Create Token Flow (Walk-in Patient Support):
@@ -114,6 +118,35 @@ export const createToken = async (req, res) => {
 
     // Commit the transaction
     await session.commitTransaction();
+
+    // Socket.io broadcast should never fail the request
+    try {
+      const tokenData = {
+        tokenId: newToken._id,
+        tokenNumber: newToken.tokenNumber,
+        patientName: newToken.patientInfo.name,
+        patientPhone: newToken.patientInfo.phone,
+        status: newToken.status,
+        tokenDate: newToken.tokenDate,
+        trackingSlug: newToken.trackingSlug,
+        trackingLink: newToken.trackingLink,
+        createdAt: newToken.createdAt,
+      };
+
+      broadcastTokenCreated(req.user.clinicId, doctorId, tokenData);
+
+      const todayTokens = await Token.countDocuments({
+        clinicId: req.user.clinicId,
+        tokenDate: tokenDate,
+      });
+
+      broadcastMetricsUpdate(req.user.clinicId, {
+        totalTokensToday: todayTokens,
+        event: "TOKEN_CREATED",
+      });
+    } catch (socketError) {
+      console.error("Socket broadcast error:", socketError);
+    }
 
     // Send tracking link email if patient has email (async, non-blocking)
     if (patientEmail) {

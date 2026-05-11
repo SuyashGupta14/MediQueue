@@ -2,6 +2,10 @@ import mongoose from "mongoose";
 import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
 import User from "../../models/userModel.js";
 import {
+  broadcastConsultationEnded,
+  broadcastMetricsUpdate,
+} from "../../services/socket/socketService.js";
+import {
   calculateConsultationDuration,
   calculateNewAverage,
   recalculateExpectedTimesForWaitingTokens,
@@ -153,6 +157,58 @@ export const endConsultation = async (req, res) => {
 
     // Commit the transaction
     await session.commitTransaction();
+
+    // Socket.io broadcast should never fail the request
+    try {
+      const completedTokenData = {
+        tokenId: completedToken._id,
+        tokenNumber: completedToken.tokenNumber,
+        status: completedToken.status,
+        actualEndTime: completedToken.actualEndTime,
+        durationMinutes,
+      };
+
+      const nextTokenData = nextToken
+        ? {
+            tokenId: nextToken._id,
+            tokenNumber: nextToken.tokenNumber,
+            status: TOKEN_STATUS.IN_PROGRESS,
+            actualStartTime: startTime,
+          }
+        : null;
+
+      const doctorMetrics = {
+        averageConsultationMinutes: Number(newAverage.toFixed(2)),
+        totalConsultations: doctor.totalConsultations + 1,
+      };
+
+      broadcastConsultationEnded(
+        req.user.clinicId,
+        doctorId,
+        completedTokenData,
+        nextTokenData,
+        doctorMetrics
+      );
+
+      const todayTokens = await Token.countDocuments({
+        clinicId: req.user.clinicId,
+        tokenDate: currentToken.tokenDate,
+      });
+
+      const completedToday = await Token.countDocuments({
+        clinicId: req.user.clinicId,
+        tokenDate: currentToken.tokenDate,
+        status: TOKEN_STATUS.COMPLETED,
+      });
+
+      broadcastMetricsUpdate(req.user.clinicId, {
+        totalTokensToday: todayTokens,
+        completedToday,
+        event: "CONSULTATION_ENDED",
+      });
+    } catch (socketError) {
+      console.error("Socket broadcast error:", socketError);
+    }
 
     // Success Response
     return res.status(200).json({

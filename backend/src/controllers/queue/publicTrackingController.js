@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
 import User from "../../models/userModel.js";
 import Clinic from "../../models/clinicModel.js";
+import { broadcastTrackingUpdate } from "../../services/socket/socketService.js";
 
 /**
  * Public Token Tracking (No Auth Required):
@@ -71,8 +72,7 @@ export const trackToken = async (req, res) => {
         // Count total waiting ahead
         const waitingAhead = queuePosition ? queuePosition - 1 : 0;
 
-        // Format response
-        return res.status(200).json({
+        const responseData = {
             success: true,
             message: "Token found",
             data: {
@@ -97,7 +97,17 @@ export const trackToken = async (req, res) => {
                     name: token.clinicId?.name || "Clinic",
                 },
             },
-        });
+        };
+
+        // Socket.io broadcast should never fail the request
+        try {
+            broadcastTrackingUpdate(slug, responseData.data);
+        } catch (socketError) {
+            console.error('Socket tracking broadcast error:', socketError);
+        }
+
+        // Format response
+        return res.status(200).json(responseData);
     } catch (error) {
         console.error("Error tracking token:", error);
 

@@ -3,6 +3,10 @@ import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
 import User from "../../models/userModel.js";
 import { ROLES } from "../../utils/roles.js";
 import { recalculateExpectedTimesForWaitingTokens } from "../../utils/queueTimeCalculator.js";
+import {
+  broadcastTokenCancelled,
+  broadcastMetricsUpdate,
+} from "../../services/socket/socketService.js";
 
 /**
  * Cancel Token Flow:
@@ -163,6 +167,34 @@ export const cancelToken = async (req, res) => {
 
     // Commit the transaction
     await session.commitTransaction();
+
+    // Socket.io broadcast should never fail the request
+    try {
+      const cancelledTokenData = {
+        tokenId: tokenDetails.tokenId,
+        tokenNumber: tokenDetails.tokenNumber,
+        status: 'DELETED',
+        cancelReason: tokenDetails.cancelReason,
+      };
+
+      broadcastTokenCancelled(
+        req.user.clinicId,
+        tokenDetails.doctorId,
+        cancelledTokenData
+      );
+
+      const todayTokens = await Token.countDocuments({
+        clinicId: req.user.clinicId,
+        tokenDate: tokenDetails.tokenDate,
+      });
+
+      broadcastMetricsUpdate(req.user.clinicId, {
+        totalTokensToday: todayTokens,
+        event: 'TOKEN_CANCELLED',
+      });
+    } catch (socketError) {
+      console.error('Socket broadcast error:', socketError);
+    }
 
     // Success Response
     return res.status(200).json({

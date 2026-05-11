@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
+import { broadcastConsultationStarted } from "../../services/socket/socketService.js";
 
 /**
  * Start Consultation Flow:
@@ -117,6 +118,21 @@ export const startConsultation = async (req, res) => {
 
     // Commit the transaction
     await session.commitTransaction();
+
+    // Socket.io broadcast should never fail the request
+    try {
+      const tokenData = {
+        tokenId: startedToken._id,
+        tokenNumber: startedToken.tokenNumber,
+        patientId: startedToken.patientId,
+        status: startedToken.status,
+        actualStartTime: startedToken.actualStartTime,
+      };
+
+      broadcastConsultationStarted(req.user.clinicId, doctorId, tokenData);
+    } catch (socketError) {
+      console.error('Socket broadcast error:', socketError);
+    }
 
     // Success Response
     return res.status(200).json({

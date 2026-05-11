@@ -1,8 +1,10 @@
 import express from 'express';
-import dotenv from 'dotenv';
+import { createServer } from 'http';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import dotenv from 'dotenv';
 import { connectDB } from './config/dbConfig.js';
+import { initializeSocket } from './services/socket/socketService.js';
 import authRoutes from './routes/authRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import receptionistRoutes from './routes/receptionistRoutes.js';
@@ -13,25 +15,31 @@ import teamRoutes from './routes/teamRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
 import { startTokenCleanupJob } from './jobs/tokenCleanupJob.js';
 
-
 dotenv.config();
 
 const app = express();
+const httpServer = createServer(app);
 const PORT = process.env.PORT || 5000;
 
-// Connect to MongoDB
 connectDB();
-
 startTokenCleanupJob();
-// Middleware
+
+const io = initializeSocket(httpServer);
+
 app.use(cors({
-    origin: 'http://localhost:5173', // Vite default port
-    credentials: true
+    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    credentials: true,
 }));
 app.use(express.json());
 app.use(cookieParser());
 
-// Routes
+app.get('/health', (req, res) => {
+    res.json({
+        status: 'OK',
+        socketio: io.engine.clientsCount,
+    });
+});
+
 app.use('/api/users', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/receptionist', receptionistRoutes);
@@ -39,12 +47,18 @@ app.use('/api/doctor', doctorRoutes);
 app.use('/api/patient', patientRoutes);
 app.use('/api/subscription', subscriptionRoutes);
 app.use('/api/team', teamRoutes);
-app.use('/api/track', publicRoutes); // Public tracking - no auth
-// Test route
+app.use('/api/track', publicRoutes);
+
 app.get('/', (req, res) => {
-    res.json({ message: 'MERN Auth API is running!' });
+    res.json({ message: 'MediQueue API is running!' });
 });
 
-app.listen(PORT, () => {
+app.use((err, req, res, next) => {
+    console.error(err.stack);
+    res.status(500).json({ success: false, message: 'Internal server error' });
+});
+
+httpServer.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
+    console.log('Socket.io ready for real-time connections');
 });
