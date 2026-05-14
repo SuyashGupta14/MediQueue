@@ -272,12 +272,8 @@ export const ReceptionistDashboardPage = () => {
         setShowCreateModal(false);
         setNewToken({ doctorId: '', patientName: '', patientPhone: '', patientEmail: '' });
         toast.success(`Token #${response.data.token.tokenNumber} created!`);
-        await fetchQueue();
-
-        // Show success message
-        alert(
-          `✅ Token created successfully! Token #${response.data?.token?.tokenNumber}`
-        );
+        // ✅ No fetchQueue() needed — the `token:created` socket event will
+        // update both this dashboard and the Doctor dashboard in real time.
       } else {
         console.error("❌ Token creation failed:", response);
         throw new Error(response.message || "Token creation failed");
@@ -327,11 +323,15 @@ export const ReceptionistDashboardPage = () => {
     setActionLoading(true);
     try {
       const response = await tokenService.cancelToken(tokenId, reason);
-      if (response.success) {
-        await fetchQueue();
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to cancel token');
       }
+      // ✅ No fetchQueue() needed — the `token:cancelled` socket event will
+      // update both this dashboard and the Doctor dashboard in real time.
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to cancel token');
+      // Re-fetch to restore consistent state on error
+      await fetchQueue();
     } finally {
       setActionLoading(false);
     }

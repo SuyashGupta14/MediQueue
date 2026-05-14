@@ -2,8 +2,20 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RefreshCw, Clock, CheckCircle, XCircle, Key, ChevronLeft, ChevronRight } from 'lucide-react';
+import { RefreshCw, Clock, CheckCircle, Key, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useQueueSocket } from '../../hooks/useQueueSocket';
+import toast from 'react-hot-toast';
+import { queueService } from '../../services/queueService';
+import { tokenService } from '../../services/tokenService';
+import { Layout } from '../../components/layout/Layout';
+import { Card } from '../../components/common/Card';
+import { Button } from '../../components/common/Button';
+import { Loading } from '../../components/common/Loading';
+import { ErrorMessage } from '../../components/common/ErrorMessage';
+import { TokenCard } from '../../components/queue/TokenCard';
+import { QueueStats } from '../../components/queue/QueueStats';
+import { useAuth } from '../../contexts/AuthContext';
+import { ROUTES } from '../../utils/constants';
 
 const PAGE_SIZE = 12;
 
@@ -34,19 +46,6 @@ const Pagination = ({ page, total, onPrev, onNext }) => {
     </div>
   );
 };
-import toast from 'react-hot-toast';
-import { queueService } from '../../services/queueService';
-import { tokenService } from '../../services/tokenService';
-import { Layout } from '../../components/layout/Layout';
-import { Card } from '../../components/common/Card';
-import { Button } from '../../components/common/Button';
-import { Loading } from '../../components/common/Loading';
-import { ErrorMessage } from '../../components/common/ErrorMessage';
-import { TokenCard } from '../../components/queue/TokenCard';
-import { QueueStats } from '../../components/queue/QueueStats';
-import { QueueSection } from '../../components/queue/QueueSection';
-import { useAuth } from '../../contexts/AuthContext';
-import { ROUTES } from '../../utils/constants';
 
 export const DoctorDashboardPage = () => {
   const { user } = useAuth();
@@ -59,7 +58,10 @@ export const DoctorDashboardPage = () => {
   const [waitingPage, setWaitingPage] = useState(1);
   const [completedPage, setCompletedPage] = useState(1);
 
-  // Real-time queue updates via Socket.io
+  // ─── Real-time socket callbacks ───────────────────────────────────────────
+  // Mirrors exactly how ReceptionistDashboardPage wires up useQueueSocket.
+  // Each callback receives the raw socket payload and updates local state,
+  // so both dashboards stay in sync without any manual refresh.
   useQueueSocket({
     onTokenCreated: (payload) => {
       setQueueData((prev) => {
@@ -74,7 +76,9 @@ export const DoctorDashboardPage = () => {
           },
         };
       });
+      setLastRefresh(new Date());
     },
+
     onConsultationStarted: (payload) => {
       setQueueData((prev) => {
         if (!prev) return prev;
@@ -82,7 +86,9 @@ export const DoctorDashboardPage = () => {
         return {
           ...prev,
           inProgress: startedToken,
-          waiting: (prev.waiting || []).filter((t) => t.tokenId !== startedToken.tokenId),
+          waiting: (prev.waiting || []).filter(
+            (t) => t.tokenId !== startedToken.tokenId
+          ),
           summary: {
             ...prev.summary,
             inProgressCount: 1,
@@ -90,7 +96,9 @@ export const DoctorDashboardPage = () => {
           },
         };
       });
+      setLastRefresh(new Date());
     },
+
     onConsultationEnded: (payload) => {
       setQueueData((prev) => {
         if (!prev) return prev;
@@ -112,13 +120,17 @@ export const DoctorDashboardPage = () => {
           },
         };
       });
+      setLastRefresh(new Date());
     },
+
     onTokenCancelled: (payload) => {
       setQueueData((prev) => {
         if (!prev) return prev;
         return {
           ...prev,
-          waiting: (prev.waiting || []).filter((t) => t.tokenId !== payload.data.tokenId),
+          waiting: (prev.waiting || []).filter(
+            (t) => t.tokenId !== payload.data.tokenId
+          ),
           summary: {
             ...prev.summary,
             totalTokens: Math.max(0, (prev.summary?.totalTokens || 0) - 1),
@@ -126,7 +138,9 @@ export const DoctorDashboardPage = () => {
           },
         };
       });
+      setLastRefresh(new Date());
     },
+
     onMetricsUpdated: (payload) => {
       setQueueData((prev) => {
         if (!prev) return prev;
@@ -137,6 +151,7 @@ export const DoctorDashboardPage = () => {
       });
     },
   });
+  // ─────────────────────────────────────────────────────────────────────────
 
   const fetchQueue = useCallback(async () => {
     try {
@@ -156,7 +171,6 @@ export const DoctorDashboardPage = () => {
 
   useEffect(() => {
     fetchQueue();
-    // Socket.io will handle real-time updates, no need for polling
   }, [fetchQueue]);
 
   // Show first-login reminder
@@ -164,22 +178,25 @@ export const DoctorDashboardPage = () => {
     if (user?.isFirstLogin) {
       toast('🔐 Please change your temporary password for security!', {
         duration: 8000,
-        icon: '⚠️'
+        icon: '⚠️',
       });
     }
   }, [user]);
 
   const handleStartConsultation = async (tokenId) => {
     if (actionLoading) return;
-
     setActionLoading(true);
     try {
       const response = await tokenService.startConsultation(tokenId);
-      if (response.success) {
-        await fetchQueue();
+      // Socket event `consultation:started` will update both dashboards
+      // in real time. fetchQueue() here is just a safety fallback.
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to start consultation');
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to start consultation');
+      // Re-fetch to restore consistent state on error
+      await fetchQueue();
     } finally {
       setActionLoading(false);
     }
@@ -187,19 +204,20 @@ export const DoctorDashboardPage = () => {
 
   const handleEndConsultation = async (tokenId) => {
     if (actionLoading) return;
-
-    if (!confirm('Are you sure you want to end this consultation?')) {
-      return;
-    }
+    if (!confirm('Are you sure you want to end this consultation?')) return;
 
     setActionLoading(true);
     try {
       const response = await tokenService.endConsultation(tokenId);
-      if (response.success) {
-        await fetchQueue();
+      // Socket event `consultation:ended` will update both dashboards
+      // in real time. fetchQueue() here is just a safety fallback.
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to end consultation');
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to end consultation');
+      // Re-fetch to restore consistent state on error
+      await fetchQueue();
     } finally {
       setActionLoading(false);
     }
@@ -296,8 +314,8 @@ export const DoctorDashboardPage = () => {
             <Pagination
               page={waitingPage}
               total={queueData.waiting.length}
-              onPrev={() => setWaitingPage(p => p - 1)}
-              onNext={() => setWaitingPage(p => p + 1)}
+              onPrev={() => setWaitingPage((p) => p - 1)}
+              onNext={() => setWaitingPage((p) => p + 1)}
             />
           </>
         ) : (
@@ -327,8 +345,8 @@ export const DoctorDashboardPage = () => {
             <Pagination
               page={completedPage}
               total={queueData.completed.length}
-              onPrev={() => setCompletedPage(p => p - 1)}
-              onNext={() => setCompletedPage(p => p + 1)}
+              onPrev={() => setCompletedPage((p) => p - 1)}
+              onNext={() => setCompletedPage((p) => p + 1)}
             />
           </>
         ) : (
