@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RefreshCw, Plus, Calendar, User, Key, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useQueueSocket } from '../../hooks/useQueueSocket';
 
 const PAGE_SIZE = 12;
 import toast from 'react-hot-toast';
@@ -63,6 +64,86 @@ export const ReceptionistDashboardPage = () => {
   const [waitingPage, setWaitingPage] = useState(1);
   const [completedPage, setCompletedPage] = useState(1);
   const [cancelledPage, setCancelledPage] = useState(1);
+
+  // Real-time queue updates via Socket.io
+  useQueueSocket({
+    onTokenCreated: (payload) => {
+      setQueueData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          waiting: [...(prev.waiting || []), payload.data],
+          summary: {
+            ...prev.summary,
+            totalTokens: (prev.summary?.totalTokens || 0) + 1,
+            waitingCount: (prev.summary?.waitingCount || 0) + 1,
+          },
+        };
+      });
+    },
+    onConsultationStarted: (payload) => {
+      setQueueData((prev) => {
+        if (!prev) return prev;
+        const { startedToken } = payload.data;
+        return {
+          ...prev,
+          inProgress: startedToken,
+          waiting: (prev.waiting || []).filter((t) => t.tokenId !== startedToken.tokenId),
+          summary: {
+            ...prev.summary,
+            inProgressCount: 1,
+            waitingCount: Math.max(0, (prev.summary?.waitingCount || 0) - 1),
+          },
+        };
+      });
+    },
+    onConsultationEnded: (payload) => {
+      setQueueData((prev) => {
+        if (!prev) return prev;
+        const { completedToken, nextToken } = payload.data;
+        return {
+          ...prev,
+          inProgress: nextToken || null,
+          completed: [...(prev.completed || []), completedToken],
+          waiting: nextToken
+            ? (prev.waiting || []).filter((t) => t.tokenId !== nextToken.tokenId)
+            : prev.waiting,
+          summary: {
+            ...prev.summary,
+            inProgressCount: nextToken ? 1 : 0,
+            completedCount: (prev.summary?.completedCount || 0) + 1,
+            waitingCount: nextToken
+              ? Math.max(0, (prev.summary?.waitingCount || 0) - 1)
+              : prev.summary?.waitingCount || 0,
+          },
+        };
+      });
+    },
+    onTokenCancelled: (payload) => {
+      setQueueData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          waiting: (prev.waiting || []).filter((t) => t.tokenId !== payload.data.tokenId),
+          cancelled: [...(prev.cancelled || []), payload.data],
+          summary: {
+            ...prev.summary,
+            totalTokens: Math.max(0, (prev.summary?.totalTokens || 0) - 1),
+            waitingCount: Math.max(0, (prev.summary?.waitingCount || 0) - 1),
+          },
+        };
+      });
+    },
+    onMetricsUpdated: (payload) => {
+      setQueueData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          summary: { ...prev.summary, ...payload.data },
+        };
+      });
+    },
+  });
 
   const fetchDoctors = useCallback(async () => {
     try {
@@ -150,10 +231,7 @@ export const ReceptionistDashboardPage = () => {
   useEffect(() => {
     if (selectedDoctor) {
       fetchQueue();
-
-      // Auto-refresh every 30 seconds
-      const interval = setInterval(fetchQueue, 30000);
-      return () => clearInterval(interval);
+      // Socket.io will handle real-time updates, no need for polling
     }
   }, [selectedDoctor, selectedDate, fetchQueue]);
 
@@ -194,12 +272,8 @@ export const ReceptionistDashboardPage = () => {
         setShowCreateModal(false);
         setNewToken({ doctorId: '', patientName: '', patientPhone: '', patientEmail: '' });
         toast.success(`Token #${response.data.token.tokenNumber} created!`);
-        await fetchQueue();
-
-        // Show success message
-        alert(
-          `✅ Token created successfully! Token #${response.data?.token?.tokenNumber}`
-        );
+        // ✅ No fetchQueue() needed — the `token:created` socket event will
+        // update both this dashboard and the Doctor dashboard in real time.
       } else {
         console.error("❌ Token creation failed:", response);
         throw new Error(response.message || "Token creation failed");
@@ -249,11 +323,15 @@ export const ReceptionistDashboardPage = () => {
     setActionLoading(true);
     try {
       const response = await tokenService.cancelToken(tokenId, reason);
-      if (response.success) {
-        await fetchQueue();
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to cancel token');
       }
+      // ✅ No fetchQueue() needed — the `token:cancelled` socket event will
+      // update both this dashboard and the Doctor dashboard in real time.
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to cancel token');
+      // Re-fetch to restore consistent state on error
+      await fetchQueue();
     } finally {
       setActionLoading(false);
     }
@@ -562,7 +640,7 @@ export const ReceptionistDashboardPage = () => {
               fullWidth
               onClick={handleCreateToken}
               disabled={
-                actionLoading || !newToken.doctorId || !newToken.patientId
+                actionLoading || !newToken.doctorId || !newToken.patientName
               }
             >
               {actionLoading ? "Creating..." : "Create Token"}

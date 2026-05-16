@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import axiosInstance from "../../utils/axios";
+import { useMetricsSocket } from "../../hooks/useMetricsSocket";
 
 const API = "/api/admin";
 
@@ -198,6 +199,17 @@ export const AdminDashboardPage = () => {
   const [search, setSearch] = useState("");
   const [filterTier, setFilterTier] = useState("ALL");
   const [filterStatus, setFilterStatus] = useState("ALL");
+
+  // Real-time metrics updates via Socket.io
+  useMetricsSocket((metricsData) => {
+    setData((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        summary: { ...prev.summary, ...metricsData },
+      };
+    });
+  });
 
   const fetchData = useCallback(async (p = 1) => {
     setLoading(true);
