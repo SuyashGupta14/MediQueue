@@ -47,14 +47,14 @@ export const SocketProvider = ({ children }) => {
 
   const subscribeToTracking = (trackingSlug) => {
     if (socket && isConnected) {
-      socket.emit('track:subscribe', { trackingSlug });
+      socket.emit('track:subscribe', trackingSlug); // plain string — backend expects this
       console.log('Subscribed to tracking:', trackingSlug);
     }
   };
 
   const unsubscribeFromTracking = (trackingSlug) => {
     if (socket && isConnected) {
-      socket.emit('track:unsubscribe', { trackingSlug });
+      socket.emit('track:unsubscribe', trackingSlug); // plain string
       console.log('Unsubscribed from tracking:', trackingSlug);
     }
   };

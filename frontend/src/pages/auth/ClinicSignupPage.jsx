@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Activity, Building2, User, Mail, Lock, Phone } from 'lucide-react';
+import { Activity, Building2, User, Mail, Lock, Phone, ArrowLeft } from 'lucide-react';
 import { PasswordStrengthChecker, validatePasswordStrength } from '../../components/common/PasswordStrengthChecker';
 import { Button } from '../../components/common/Button';
 import { ROUTES } from '../../utils/constants';
@@ -78,6 +78,12 @@ export const ClinicSignupPage = () => {
     return (
         <div className="min-h-screen bg-linear-to-br from-teal-50 to-blue-50 flex items-center justify-center px-4 py-8">
             <div className="max-w-md w-full">
+                <div className="mb-6">
+                    <Link to={ROUTES.HOME} className="inline-flex items-center text-teal-600 hover:text-teal-700 font-medium transition-colors">
+                        <ArrowLeft className="w-5 h-5 mr-2" />
+                        Back to Home
+                    </Link>
+                </div>
                 <div className="text-center mb-8">
                     <div className="flex justify-center mb-4">
                         <Activity className="w-16 h-16 text-teal-600" />

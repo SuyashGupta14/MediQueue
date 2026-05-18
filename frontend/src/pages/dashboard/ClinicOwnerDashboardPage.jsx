@@ -59,38 +59,80 @@ export const ClinicOwnerDashboardPage = () => {
     ];
 
     const getSubscriptionBadge = () => {
-        if (!clinic?.subscription || clinic.subscription.status !== 'ACTIVE') {
+        // No subscription at all
+        if (!clinic?.subscription || clinic.subscription.status === 'PENDING') {
             return (
-                <div className="flex items-center p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                    <AlertCircle className="w-5 h-5 text-yellow-600 mr-2" />
-                    <span className="text-yellow-700">No active subscription</span>
-                    <Link to={ROUTES.PRICING} className="ml-auto">
+                <div className="flex items-center justify-between p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                    <div className="flex items-center">
+                        <AlertCircle className="w-5 h-5 text-yellow-600 mr-2" />
+                        <span className="text-yellow-700 font-medium">No active subscription</span>
+                    </div>
+                    <Link to={ROUTES.PRICING}>
                         <Button variant="primary" size="sm">Choose Plan</Button>
                     </Link>
                 </div>
             );
         }
 
-        const { tier, status, expiryDate } = clinic.subscription;
-        const daysLeft = Math.ceil((new Date(expiryDate) - new Date()) / (1000 * 60 * 60 * 24));
+        const { tier, expiryDate } = clinic.subscription;
+        const now = new Date();
+        const expiry = new Date(expiryDate);
+        const daysLeft = Math.ceil((expiry - now) / (1000 * 60 * 60 * 24));
+        const isExpired = now > expiry;
+        const isExpiringSoon = !isExpired && daysLeft <= 5;
         const isPremium = tier === 'PREMIUM';
 
+        // Expired plan — always show Renew button prominently
+        if (isExpired) {
+            return (
+                <div className="flex items-center justify-between p-4 bg-red-50 border border-red-200 rounded-lg">
+                    <div className="flex items-center">
+                        <AlertCircle className="w-6 h-6 text-red-600 mr-3" />
+                        <div>
+                            <p className="font-semibold text-red-800">{tier} Plan — Expired</p>
+                            <p className="text-sm text-red-600">
+                                Expired on {expiry.toLocaleDateString()}. Renew to add new team members.
+                            </p>
+                        </div>
+                    </div>
+                    <Link to={ROUTES.PRICING}>
+                        <Button variant="primary" size="sm">Renew Plan</Button>
+                    </Link>
+                </div>
+            );
+        }
+
+        // Active plan
         return (
-            <div className="flex items-center justify-between p-4 bg-linear-to-r from-teal-50 to-blue-50 border border-teal-200 rounded-lg">
+            <div className={`flex items-center justify-between p-4 rounded-lg border ${
+                isExpiringSoon
+                    ? 'bg-orange-50 border-orange-200'
+                    : 'bg-linear-to-r from-teal-50 to-blue-50 border-teal-200'
+            }`}>
                 <div className="flex items-center">
-                    <Crown className="w-6 h-6 text-teal-600 mr-3" />
+                    <Crown className={`w-6 h-6 mr-3 ${isExpiringSoon ? 'text-orange-500' : 'text-teal-600'}`} />
                     <div>
                         <p className="font-semibold text-gray-900">{tier} Plan</p>
-                        <p className="text-sm text-gray-500">
-                            {daysLeft > 0 ? `Expires in ${daysLeft} days` : 'Expired'}
+                        <p className={`text-sm ${isExpiringSoon ? 'text-orange-600 font-medium' : 'text-gray-500'}`}>
+                            {isExpiringSoon
+                                ? `⚠ Expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'} — renew soon`
+                                : `Expires in ${daysLeft} days (${expiry.toLocaleDateString()})`
+                            }
                         </p>
                     </div>
                 </div>
-                {!isPremium && (
-                    <Link to={ROUTES.PRICING}>
-                        <Button variant="outline" size="sm">Upgrade</Button>
-                    </Link>
-                )}
+                <div className="flex gap-2">
+                    {isExpiringSoon && (
+                        <Link to={ROUTES.PRICING}>
+                            <Button variant="primary" size="sm">Renew</Button>
+                        </Link>
+                    )}
+                    {!isPremium && !isExpiringSoon && (
+                        <Link to={ROUTES.PRICING}>
+                            <Button variant="outline" size="sm">Upgrade</Button>
+                        </Link>
+                    )}
+                </div>
             </div>
         );
     };

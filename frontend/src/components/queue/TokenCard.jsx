@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, Clock, Calendar, Mail } from 'lucide-react';
+import { User, Clock, Calendar, Phone, Mail } from 'lucide-react';
 import { Card } from '../common/Card';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
@@ -26,7 +26,7 @@ export const TokenCard = ({
         return 'default';
     }
   };
-  
+
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -35,7 +35,7 @@ export const TokenCard = ({
       year: 'numeric'
     });
   };
-  
+
   const formatTime = (dateString) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleTimeString('en-US', {
@@ -43,9 +43,9 @@ export const TokenCard = ({
       minute: '2-digit'
     });
   };
-  
+
   return (
-    <Card className={`hover:shadow-lg transition-shadow ${className}`}>
+    <Card className={`hover:shadow-lg transition-shadow h-full flex flex-col ${className}`}>
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center space-x-3">
           <div className="flex items-center justify-center w-12 h-12 bg-teal-100 rounded-lg">
@@ -63,8 +63,8 @@ export const TokenCard = ({
           </div>
         </div>
       </div>
-      
-      <div className="space-y-3">
+
+      <div className="space-y-3 flex-1">
         {token.patientName && (
           <div className="flex items-start space-x-2 text-sm">
             <User className="w-4 h-4 text-gray-500 mt-0.5 shrink-0" />
@@ -73,15 +73,20 @@ export const TokenCard = ({
               <p className="font-medium text-gray-900 truncate">
                 {token.patientName}
               </p>
-              {token.patientEmail && (
-                <p className="text-gray-600 text-xs truncate">
-                  {token.patientEmail}
-                </p>
-              )}
+              {/* Always render email row — consistent card height */}
+              <p className="text-gray-400 text-xs truncate flex items-center gap-1">
+                <Mail className="w-3 h-3 shrink-0" />
+                {token.patientEmail || '—'}
+              </p>
+              {/* Always render phone row — consistent card height */}
+              <p className="text-gray-400 text-xs truncate flex items-center gap-1 mt-0.5">
+                <Phone className="w-3 h-3 shrink-0" />
+                {token.patientPhone || '—'}
+              </p>
             </div>
           </div>
         )}
-        
+
         {token.doctorName && (
           <div className="flex items-start space-x-2 text-sm">
             <User className="w-4 h-4 text-gray-500 mt-0.5 shrink-0" />
@@ -98,7 +103,7 @@ export const TokenCard = ({
             </div>
           </div>
         )}
-        
+
         {token.tokenDate && (
           <div className="flex items-start space-x-2 text-sm">
             <Calendar className="w-4 h-4 text-gray-500 mt-0.5 shrink-0" />
@@ -110,7 +115,7 @@ export const TokenCard = ({
             </div>
           </div>
         )}
-        
+
         {token.expectedStartTime && (
           <div className="flex items-start space-x-2 text-sm">
             <Clock className="w-4 h-4 text-gray-500 mt-0.5 shrink-0" />
@@ -122,7 +127,7 @@ export const TokenCard = ({
             </div>
           </div>
         )}
-        
+
         {token.actualStartTime && (
           <div className="flex items-start space-x-2 text-sm">
             <Clock className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
@@ -134,7 +139,7 @@ export const TokenCard = ({
             </div>
           </div>
         )}
-        
+
         {token.actualEndTime && (
           <div className="flex items-start space-x-2 text-sm">
             <Clock className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
@@ -146,7 +151,7 @@ export const TokenCard = ({
             </div>
           </div>
         )}
-        
+
         {token.cancellationReason && (
           <div className="p-2 bg-orange-50 rounded border border-orange-200">
             <p className="text-xs font-medium text-orange-800">Cancellation Reason</p>
@@ -156,7 +161,7 @@ export const TokenCard = ({
           </div>
         )}
       </div>
-      
+
       {showActions && (
         <div className="mt-4 pt-4 border-t border-gray-200 space-y-2">
           {onStart && token.status === TOKEN_STATUS.WAITING && (

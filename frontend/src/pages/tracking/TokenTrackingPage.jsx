@@ -1,6 +1,6 @@
 // src/pages/tracking/TokenTrackingPage.jsx
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { RefreshCw, Clock, User, Building2, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 import axiosInstance from '../../utils/axios';
@@ -42,11 +42,30 @@ export const TokenTrackingPage = () => {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [errorType, setErrorType] = useState(''); // 'not_found' | 'server'
     const [lastRefresh, setLastRefresh] = useState(new Date());
+    const [retryIn, setRetryIn] = useState(null); // countdown seconds
+    const retryTimerRef = useRef(null);
+    const retryCountdownRef = useRef(null);
 
     // Real-time tracking updates via Socket.io
+    // Merges with existing data to preserve doctor/clinic fields the socket doesn't resend
     useTrackingSocket(slug, (trackingData) => {
-        setData(trackingData);
+        setData((prev) => {
+            if (!prev) return trackingData;
+            return {
+                token: { ...prev.token, ...trackingData.token },
+                queue: {
+                    ...prev.queue,
+                    ...trackingData.queue,
+                    // Preserve real estimated wait time if socket sends null
+                    estimatedWaitMinutes:
+                        trackingData.queue.estimatedWaitMinutes ?? prev.queue.estimatedWaitMinutes,
+                },
+                doctor: trackingData.doctor?.name ? trackingData.doctor : prev.doctor,
+                clinic: trackingData.clinic?.name ? trackingData.clinic : prev.clinic,
+            };
+        });
         setLastRefresh(new Date());
     });
 
@@ -54,17 +73,52 @@ export const TokenTrackingPage = () => {
         try {
             setLoading(true);
             setError('');
+            setErrorType('');
             const response = await axiosInstance.get(`/api/track/${slug}`);
             if (response.data.success) {
                 setData(response.data.data);
                 setLastRefresh(new Date());
+                // Clear any pending retry timers on success
+                clearTimeout(retryTimerRef.current);
+                clearInterval(retryCountdownRef.current);
+                setRetryIn(null);
             }
         } catch (err) {
-            setError(err.response?.data?.message || 'Failed to load token status');
+            const status = err.response?.status;
+            if (status === 404) {
+                setErrorType('not_found');
+                setError('This tracking link is invalid or has expired.');
+            } else {
+                // Network / server error — auto-retry every 10s
+                setErrorType('server');
+                setError(err.response?.data?.message || 'Could not reach the server.');
+                // Start 10-second countdown then retry
+                setRetryIn(10);
+                retryCountdownRef.current = setInterval(() => {
+                    setRetryIn((s) => {
+                        if (s <= 1) {
+                            clearInterval(retryCountdownRef.current);
+                            return null;
+                        }
+                        return s - 1;
+                    });
+                }, 1000);
+                retryTimerRef.current = setTimeout(() => {
+                    fetchStatus();
+                }, 10000);
+            }
         } finally {
             setLoading(false);
         }
     }, [slug]);
+
+    // Clean up timers on unmount
+    useEffect(() => {
+        return () => {
+            clearTimeout(retryTimerRef.current);
+            clearInterval(retryCountdownRef.current);
+        };
+    }, []);
 
     useEffect(() => {
         fetchStatus();
@@ -83,17 +137,48 @@ export const TokenTrackingPage = () => {
         );
     }
 
-    // Error state
-    if (error && !data) {
+    // Error state — server down
+    if (errorType === 'server' && !data) {
+        return (
+            <div className="min-h-screen bg-linear-to-br from-teal-50 to-cyan-50 flex items-center justify-center p-4">
+                <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full text-center">
+                    <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <RefreshCw className="w-8 h-8 text-orange-500" />
+                    </div>
+                    <h1 className="text-2xl font-bold text-gray-900 mb-2">Server Unavailable</h1>
+                    <p className="text-gray-600 mb-2">{error}</p>
+                    <p className="text-gray-400 text-sm mb-6">
+                        {retryIn !== null
+                            ? `Retrying automatically in ${retryIn}s...`
+                            : 'Retrying...'}
+                    </p>
+                    <button
+                        onClick={() => {
+                            clearTimeout(retryTimerRef.current);
+                            clearInterval(retryCountdownRef.current);
+                            setRetryIn(null);
+                            fetchStatus();
+                        }}
+                        className="px-6 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-medium transition-colors"
+                    >
+                        Retry Now
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    // Error state — token genuinely not found
+    if (errorType === 'not_found' && !data) {
         return (
             <div className="min-h-screen bg-linear-to-br from-teal-50 to-cyan-50 flex items-center justify-center p-4">
                 <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full text-center">
                     <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
                     <h1 className="text-2xl font-bold text-gray-900 mb-2">Token Not Found</h1>
                     <p className="text-gray-600 mb-6">{error}</p>
-                    <Link to="/" className="text-teal-600 hover:text-teal-700 font-medium">
-                        ← Go to Homepage
-                    </Link>
+                    <p className="text-sm text-gray-400">
+                        Please check your tracking link or contact the reception.
+                    </p>
                 </div>
             </div>
         );

@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { Modal } from '../common/Modal';
 import { Input } from '../common/Input';
 import { Button } from '../common/Button';
-import { UserPlus, Mail, Phone, Stethoscope, Copy, Check } from 'lucide-react';
+import { UserPlus, Mail, Phone, Stethoscope, Copy, Check, AlertCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import axios from '../../utils/axios';
 import toast from 'react-hot-toast';
+import { ROUTES } from '../../utils/constants';
 
 export const AddDoctorModal = ({ isOpen, onClose, onSuccess }) => {
     const [formData, setFormData] = useState({
@@ -36,7 +38,9 @@ export const AddDoctorModal = ({ isOpen, onClose, onSuccess }) => {
                 onSuccess && onSuccess();
             }
         } catch (err) {
-            setError(err.response?.data?.message || 'Failed to invite doctor');
+            const msg = err.response?.data?.message || 'Failed to invite doctor';
+            const isSubError = err.response?.status === 403;
+            setError({ text: msg, isSubError });
         } finally {
             setLoading(false);
         }
@@ -51,7 +55,7 @@ export const AddDoctorModal = ({ isOpen, onClose, onSuccess }) => {
     const handleClose = () => {
         setFormData({ name: '', email: '', phone: '', specialty: '' });
         setSuccess(null);
-        setError('');
+        setError(null);
         onClose();
     };
 
@@ -81,7 +85,25 @@ export const AddDoctorModal = ({ isOpen, onClose, onSuccess }) => {
                 </div>
             ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    {error && <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm">{error}</div>}
+                    {error && (
+                        <div className={`p-3 rounded-lg text-sm ${error.isSubError ? 'bg-red-50 border border-red-200' : 'bg-red-50'}`}>
+                            <div className="flex items-start gap-2">
+                                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                                <div>
+                                    <p className="text-red-700">{error.text}</p>
+                                    {error.isSubError && (
+                                        <Link
+                                            to={ROUTES.PRICING}
+                                            className="text-teal-600 font-medium hover:underline mt-1 inline-block"
+                                            onClick={handleClose}
+                                        >
+                                            → Renew or upgrade your plan
+                                        </Link>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
 
                     <Input label="Doctor Name" name="name" value={formData.name} onChange={handleChange} placeholder="Dr. John Doe" required icon={<UserPlus className="w-5 h-5" />} />
                     <Input label="Email" name="email" type="email" value={formData.email} onChange={handleChange} placeholder="doctor@example.com" required icon={<Mail className="w-5 h-5" />} />

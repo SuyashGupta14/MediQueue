@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
-import { broadcastConsultationStarted } from "../../services/socket/socketService.js";
+import User from "../../models/userModel.js";
+import { broadcastConsultationStarted, broadcastTrackingUpdate } from "../../services/socket/socketService.js";
 
 /**
  * Start Consultation Flow:
@@ -130,6 +131,59 @@ export const startConsultation = async (req, res) => {
       };
 
       broadcastConsultationStarted(req.user.clinicId, doctorId, tokenData);
+
+      // Notify the started patient's tracking page instantly
+      if (startedToken.trackingSlug) {
+        broadcastTrackingUpdate(startedToken.trackingSlug, {
+          token: {
+            tokenNumber: startedToken.tokenNumber,
+            status: TOKEN_STATUS.IN_PROGRESS,
+            patientName: startedToken.patientInfo?.name || 'Patient',
+            tokenDate: startedToken.tokenDate,
+            actualStartTime: startedToken.actualStartTime,
+            actualEndTime: null,
+          },
+          queue: { position: null, waitingAhead: 0, estimatedWaitMinutes: null },
+          doctor: { name: null },
+          clinic: { name: null },
+        });
+      }
+
+      // Notify all remaining WAITING patients with accurate estimated wait times
+      // The started token is now IN_PROGRESS (full slot remaining = avgMinutes)
+      // Patient at position index+1 waits: avgMinutes (current) + index * avgMinutes
+      const doctor = await User.findById(doctorId);
+      const avgMinutes = doctor?.averageConsultationMinutes || 15;
+
+      const waitingTokens = await Token.find({
+        doctorId: new mongoose.Types.ObjectId(doctorId),
+        tokenDate: startedToken.tokenDate,
+        status: TOKEN_STATUS.WAITING,
+        trackingSlug: { $ne: null },
+      }).sort({ createdAt: 1 });
+
+      waitingTokens.forEach((wt, index) => {
+        if (wt.trackingSlug) {
+          broadcastTrackingUpdate(wt.trackingSlug, {
+            token: {
+              tokenNumber: wt.tokenNumber,
+              status: TOKEN_STATUS.WAITING,
+              patientName: wt.patientInfo?.name || 'Patient',
+              tokenDate: wt.tokenDate,
+              actualStartTime: null,
+              actualEndTime: null,
+            },
+            queue: {
+              position: index + 1,
+              waitingAhead: index,
+              // (index+1) * avgMinutes: 1 IN_PROGRESS (full) + index waiting ahead
+              estimatedWaitMinutes: Math.round((index + 1) * avgMinutes),
+            },
+            doctor: { name: null },
+            clinic: { name: null },
+          });
+        }
+      });
     } catch (socketError) {
       console.error('Socket broadcast error:', socketError);
     }

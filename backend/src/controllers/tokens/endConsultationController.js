@@ -4,6 +4,7 @@ import User from "../../models/userModel.js";
 import {
   broadcastConsultationEnded,
   broadcastMetricsUpdate,
+  broadcastTrackingUpdate,
 } from "../../services/socket/socketService.js";
 import {
   calculateConsultationDuration,
@@ -189,6 +190,82 @@ export const endConsultation = async (req, res) => {
         nextTokenData,
         doctorMetrics
       );
+
+      // --- Patient tracking page instant updates ---
+
+      // 1. Notify the completed patient
+      if (completedToken.trackingSlug) {
+        broadcastTrackingUpdate(completedToken.trackingSlug, {
+          token: {
+            tokenNumber: completedToken.tokenNumber,
+            status: TOKEN_STATUS.COMPLETED,
+            patientName: completedToken.patientInfo?.name || 'Patient',
+            tokenDate: completedToken.tokenDate,
+            actualStartTime: completedToken.actualStartTime,
+            actualEndTime: completedToken.actualEndTime,
+          },
+          queue: { position: null, waitingAhead: 0, estimatedWaitMinutes: null },
+          doctor: { name: null },
+          clinic: { name: null },
+        });
+      }
+
+      // 2. Notify the next patient (now IN_PROGRESS)
+      if (nextToken && nextToken.trackingSlug) {
+        broadcastTrackingUpdate(nextToken.trackingSlug, {
+          token: {
+            tokenNumber: nextToken.tokenNumber,
+            status: TOKEN_STATUS.IN_PROGRESS,
+            patientName: nextToken.patientInfo?.name || 'Patient',
+            tokenDate: nextToken.tokenDate,
+            actualStartTime: startTime,
+            actualEndTime: null,
+          },
+          queue: { position: null, waitingAhead: 0, estimatedWaitMinutes: null },
+          doctor: { name: null },
+          clinic: { name: null },
+        });
+      }
+
+      // 3. Notify all remaining WAITING patients with accurate estimated wait times
+      // newAverage is the updated doctor avg after this consultation
+      const avgMin = newAverage || 15;
+      const remainingWaiting = await Token.find({
+        doctorId: new mongoose.Types.ObjectId(doctorId),
+        tokenDate: currentToken.tokenDate,
+        status: TOKEN_STATUS.WAITING,
+        trackingSlug: { $ne: null },
+      }).sort({ createdAt: 1 });
+
+      remainingWaiting.forEach((wt, index) => {
+        if (wt.trackingSlug) {
+          // If nextToken was auto-started (IN_PROGRESS), remaining patients wait:
+          //   (index+1) * avgMin  (1 full slot for current + index ahead in WAITING)
+          // If no nextToken (doctor idle after end), patient at index 0 is next
+          //   with 0 wait, others wait index * avgMin
+          const estimatedWaitMinutes = nextToken
+            ? Math.round((index + 1) * avgMin)
+            : Math.round(index * avgMin);
+
+          broadcastTrackingUpdate(wt.trackingSlug, {
+            token: {
+              tokenNumber: wt.tokenNumber,
+              status: TOKEN_STATUS.WAITING,
+              patientName: wt.patientInfo?.name || 'Patient',
+              tokenDate: wt.tokenDate,
+              actualStartTime: null,
+              actualEndTime: null,
+            },
+            queue: {
+              position: index + 1,
+              waitingAhead: index,
+              estimatedWaitMinutes,
+            },
+            doctor: { name: null },
+            clinic: { name: null },
+          });
+        }
+      });
 
       const todayTokens = await Token.countDocuments({
         clinicId: req.user.clinicId,
