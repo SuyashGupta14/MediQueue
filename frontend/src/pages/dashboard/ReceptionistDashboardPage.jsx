@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RefreshCw, Plus, User, Key, ChevronLeft, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -16,6 +16,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ROUTES } from '../../utils/constants';
 
 const PAGE_SIZE = 12;
+const POLL_INTERVAL_MS = 15000; // Auto-refresh every 15 seconds
 
 const Pagination = ({ page, total, onPrev, onNext }) => {
   const totalPages = Math.ceil(total / PAGE_SIZE);
@@ -67,6 +68,7 @@ export const ReceptionistDashboardPage = () => {
   const [lastRefresh, setLastRefresh] = useState(new Date());
   const [waitingPage, setWaitingPage] = useState(1);
   const [completedPage, setCompletedPage] = useState(1);
+  const pollingRef = useRef(null);
   const [cancelledPage, setCancelledPage] = useState(1);
 
   // ─── Data fetching ──────────────────────────────────────────────────────────
@@ -85,10 +87,10 @@ export const ReceptionistDashboardPage = () => {
     }
   }, [selectedDoctor]);
 
-  const fetchQueue = useCallback(async () => {
+  const fetchQueue = useCallback(async (silent = false) => {
     if (!selectedDoctor || !selectedDate) return;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError('');
       const response = await queueService.getReceptionistQueue(selectedDoctor, selectedDate);
       if (response.success) {
@@ -100,7 +102,7 @@ export const ReceptionistDashboardPage = () => {
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to fetch queue data');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [selectedDoctor, selectedDate]);
 
@@ -116,6 +118,15 @@ export const ReceptionistDashboardPage = () => {
 
   useEffect(() => {
     if (selectedDoctor) fetchQueue();
+  }, [selectedDoctor, selectedDate, fetchQueue]);
+
+  // Auto-poll every 15 seconds (silent — no loading spinner)
+  useEffect(() => {
+    if (!selectedDoctor) return;
+    pollingRef.current = setInterval(() => {
+      fetchQueue(true);
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(pollingRef.current);
   }, [selectedDoctor, selectedDate, fetchQueue]);
 
   // Show first-login reminder
