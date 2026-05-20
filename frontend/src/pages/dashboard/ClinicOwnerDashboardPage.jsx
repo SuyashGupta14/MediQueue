@@ -9,6 +9,7 @@ import axios from '../../utils/axios';
 import { AddDoctorModal } from '../../components/team/AddDoctorModal';
 import { AddReceptionistModal } from '../../components/team/AddReceptionistModal';
 import { TeamList } from '../../components/team/TeamList';
+import { OwnerTabNav } from '../../components/layout/OwnerTabNav';
 export const ClinicOwnerDashboardPage = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -148,6 +149,9 @@ export const ClinicOwnerDashboardPage = () => {
                     <p className="text-gray-600 mt-1">Welcome, {user?.username}</p>
                 </div>
 
+                {/* Tab Navigation — shared across all owner pages */}
+                <OwnerTabNav />
+
                 {/* Subscription Status */}
                 <div className="mb-8">
                     {loading ? (
@@ -248,7 +252,7 @@ export const ClinicOwnerDashboardPage = () => {
                             </div>
                         </button>
 
-                        <button className="flex items-center p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-purple-500 hover:bg-purple-50 transition-colors">
+                        <button onClick={() => navigate(ROUTES.CLINIC_OWNER_SETTINGS)} className="flex items-center p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-purple-500 hover:bg-purple-50 transition-colors">
                             <Settings className="w-8 h-8 text-purple-600 mr-3" />
                             <div className="text-left">
                                 <p className="font-semibold text-gray-900">Clinic Settings</p>

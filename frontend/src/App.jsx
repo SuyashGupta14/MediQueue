@@ -18,6 +18,7 @@ import { PricingPage } from './pages/subscription/PricingPage';
 import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
 import { TokenTrackingPage } from './pages/tracking/TokenTrackingPage';
 import ClinicDetailsPage from './pages/dashboard/Clinicdetailspage';
+import { TransactionsPage } from './pages/dashboard/TransactionsPage';
 
 
 function App() {
@@ -44,6 +45,15 @@ function App() {
         element={
           <ProtectedRoute allowedRoles={[ROLES.CLINIC_OWNER]}>
             <ClinicOwnerDashboardPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/clinic-owner/transactions"
+        element={
+          <ProtectedRoute allowedRoles={[ROLES.CLINIC_OWNER]}>
+            <TransactionsPage />
           </ProtectedRoute>
         }
       />
