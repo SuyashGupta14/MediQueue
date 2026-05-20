@@ -8,7 +8,7 @@ import {
     updateMemberStatus,
     deleteMember
 } from '../controllers/team/teamController.js';
-import { getClinicQueueOverview } from '../controllers/queue/clinicQueueController.js';
+import { getClinicQueueOverview, getClinicTokenRecords } from '../controllers/queue/clinicQueueController.js';
 
 const router = express.Router();
 
@@ -18,8 +18,11 @@ router.use(verifyToken);
 // Get all team members
 router.get('/members', getTeamMembers);
 
-// Get clinic queue overview (for clinic owner dashboard)
+// Get clinic queue overview (for clinic owner dashboard - today only)
 router.get('/queue-overview', getClinicQueueOverview);
+
+// Get clinic token records (date-wise, any date, optional doctor filter)
+router.get('/records', getClinicTokenRecords);
 
 // Invite a doctor (with subscription limit check)
 router.post('/invite-doctor', checkSubscriptionLimits('doctor'), inviteDoctor);

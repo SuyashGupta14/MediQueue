@@ -40,6 +40,14 @@ export const login = async (req, res) => {
             });
         }
 
+        // Check if user is INACTIVE
+        if (user.status === 'INACTIVE') {
+            return res.status(403).json({
+                success: false,
+                message: 'Your account has been deactivated by the clinic owner. Please contact them for access.'
+            });
+        }
+
         // Create token
         const tokenData = {
             id: user._id,

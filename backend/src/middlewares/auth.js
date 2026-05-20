@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
+import User from '../models/userModel.js';
 
-export const verifyToken = (req, res, next) => {
+export const verifyToken = async (req, res, next) => {
     try {
         const token = req.cookies.token;
 
@@ -12,6 +13,24 @@ export const verifyToken = (req, res, next) => {
         }
 
         const decoded = jwt.verify(token, process.env.TOKEN_SECRET);
+        
+        // Fetch the user from the database to ensure they haven't been deleted or deactivated
+        const user = await User.findById(decoded.id);
+        
+        if (!user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Account no longer exists'
+            });
+        }
+
+        if (user.status === 'INACTIVE') {
+            return res.status(403).json({
+                success: false,
+                message: 'Your account has been deactivated by the clinic owner'
+            });
+        }
+
         req.user = decoded;
         next();
 

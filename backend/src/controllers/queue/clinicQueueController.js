@@ -103,3 +103,110 @@ export const getClinicQueueOverview = async (req, res) => {
         });
     }
 };
+
+/**
+ * Clinic Token Records — date-wise, across all doctors (or filtered by one doctor)
+ * 
+ * WHY this is different from getClinicQueueOverview:
+ * - Queue overview is always TODAY and shows summary counts only
+ * - Token records lets the owner pick ANY date and see full token details
+ *   (patient names, token numbers, cancel reasons, etc.)
+ * 
+ * Query params:
+ *   date     (required) — "YYYY-MM-DD"
+ *   doctorId (optional) — filter to one doctor
+ */
+export const getClinicTokenRecords = async (req, res) => {
+    try {
+        const clinicId = req.user.clinicId;
+        const { date, doctorId } = req.query;
+
+        if (!clinicId) {
+            return res.status(400).json({ success: false, message: 'Clinic ID not found in your session' });
+        }
+        if (!date) {
+            return res.status(400).json({ success: false, message: 'date query param is required (YYYY-MM-DD)' });
+        }
+
+        // Parse date using local time to match receptionist and queue overview logic
+        // This avoids UTC vs local time mismatches that cause tokens to not appear
+        const parsedDate = new Date(date);
+        const dayStart = new Date(
+            parsedDate.getFullYear(),
+            parsedDate.getMonth(),
+            parsedDate.getDate()
+        );
+        const dayEnd = new Date(
+            parsedDate.getFullYear(),
+            parsedDate.getMonth(),
+            parsedDate.getDate() + 1
+        );
+
+        // Build the MongoDB query
+        const query = {
+            clinicId: new mongoose.Types.ObjectId(clinicId),
+            tokenDate: { $gte: dayStart, $lt: dayEnd },
+        };
+
+        // If doctor filter is specified, add it
+        if (doctorId) {
+            query.doctorId = new mongoose.Types.ObjectId(doctorId);
+        }
+
+        const tokens = await Token.find(query)
+            .populate('doctorId', 'username specialty')   // get doctor name + specialty
+            .populate('patientId', 'username email')      // get registered patient details
+            .sort({ tokenNumber: 1 });                    // sort by token number within each doctor
+
+        // Group tokens by doctor
+        // Result shape: { doctorId: { doctorName, specialty, tokens: [] } }
+        const grouped = {};
+        tokens.forEach(token => {
+            const dId = token.doctorId?._id?.toString();
+            const dName = token.doctorId?.username || 'Unknown';
+            const dSpecialty = token.doctorId?.specialty || '';
+
+            if (!grouped[dId]) {
+                grouped[dId] = { doctorId: dId, doctorName: dName, specialty: dSpecialty, tokens: [] };
+            }
+
+            const isWalkIn = !token.patientId;
+            const patientName = isWalkIn ? (token.patientInfo?.name || 'Walk-in') : token.patientId.username;
+            const patientEmail = isWalkIn ? (token.patientInfo?.email || '') : token.patientId.email;
+
+            grouped[dId].tokens.push({
+                id: token._id,
+                tokenNumber: token.tokenNumber,
+                status: token.status,
+                patientName: patientName,
+                patientEmail: patientEmail,
+                patientPhone: token.patientInfo?.phone || '',
+                cancelReason: token.cancelReason || null,
+                actualStartTime: token.actualStartTime || null,
+                actualEndTime: token.actualEndTime || null,
+                createdAt: token.createdAt,
+            });
+        });
+
+        // Overall summary for the day
+        const summary = {
+            totalTokens: tokens.length,
+            waitingCount: tokens.filter(t => t.status === TOKEN_STATUS.WAITING).length,
+            inProgressCount: tokens.filter(t => t.status === TOKEN_STATUS.IN_PROGRESS).length,
+            completedCount: tokens.filter(t => t.status === TOKEN_STATUS.COMPLETED).length,
+            cancelledCount: tokens.filter(t => t.status === TOKEN_STATUS.CANCELLED).length,
+        };
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                date,
+                summary,
+                doctors: Object.values(grouped),  // array of doctor groups
+            },
+        });
+    } catch (error) {
+        console.error('Error fetching clinic token records:', error);
+        return res.status(500).json({ success: false, message: 'Failed to fetch token records' });
+    }
+};
