@@ -5,6 +5,7 @@ import { Button } from '../../components/common/Button';
 import { useAuth } from '../../contexts/AuthContext';
 import { ROUTES } from '../../utils/constants';
 import axios from '../../utils/axios';
+import { useRazorpay } from '../../hooks/useRazorpay';
 
 const plans = [
     {
@@ -68,8 +69,9 @@ const plans = [
 export const PricingPage = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
-    const [loading, setLoading] = React.useState(null);
+    const [freeLoading, setFreeLoading] = React.useState(false);
     const [error, setError] = React.useState('');
+    const { initiatePayment, loadingPlan } = useRazorpay();
 
     const handleSelectPlan = async (planId) => {
         if (!user) {
@@ -77,19 +79,40 @@ export const PricingPage = () => {
             return;
         }
 
-        setLoading(planId);
         setError('');
 
-        try {
-            const response = await axios.post('/api/subscription/select', { planId });
-            if (response.data.success) {
-                navigate(ROUTES.CLINIC_OWNER_DASHBOARD);
+        // FREE_TRIAL — no payment, activate directly
+        if (planId === 'FREE_TRIAL') {
+            setFreeLoading(true);
+            try {
+                const response = await axios.post('/api/subscription/select', { planId });
+                if (response.data.success) {
+                    navigate(ROUTES.CLINIC_OWNER_DASHBOARD);
+                }
+            } catch (err) {
+                setError(err.response?.data?.message || 'Failed to select plan');
+            } finally {
+                setFreeLoading(false);
             }
-        } catch (err) {
-            setError(err.response?.data?.message || 'Failed to select plan');
-        } finally {
-            setLoading(null);
+            return;
         }
+
+        // BASIC / PREMIUM — Razorpay checkout
+        initiatePayment({
+            planId,
+            user,
+            onSuccess: () => navigate(ROUTES.CLINIC_OWNER_DASHBOARD),
+            onFailure: (err) => {
+                if (err !== 'dismissed') {
+                    setError(typeof err === 'string' ? err : 'Payment failed. Please try again.');
+                }
+            },
+        });
+    };
+
+    const isLoading = (planId) => {
+        if (planId === 'FREE_TRIAL') return freeLoading;
+        return loadingPlan === planId;
     };
 
     const getColorClasses = (color) => {
@@ -155,10 +178,10 @@ export const PricingPage = () => {
 
                             <button
                                 onClick={() => handleSelectPlan(plan.id)}
-                                disabled={loading === plan.id}
+                                disabled={isLoading(plan.id)}
                                 className={`w-full py-2 px-4 rounded-lg font-semibold text-white transition-colors ${getColorClasses(plan.color)} disabled:opacity-50`}
                             >
-                                {loading === plan.id ? 'Processing...' : 'Select Plan'}
+                                {isLoading(plan.id) ? 'Processing...' : plan.id === 'FREE_TRIAL' ? 'Start Free Trial' : 'Subscribe Now'}
                             </button>
                         </div>
                     ))}

@@ -1,4 +1,7 @@
+import crypto from 'crypto';
+import Razorpay from 'razorpay';
 import Clinic from "../../models/clinicModel.js";
+
 const PLANS = {
     FREE_TRIAL: {
         id: 'FREE_TRIAL',
@@ -23,66 +26,139 @@ const PLANS = {
     }
 };
 
-export const getPlans = async (req, res) => {
-    res.json({
-        success: true,
-        plans: Object.values(PLANS)
-    });
+// Lazily initialised so missing env vars don't crash at import time
+let _razorpay = null;
+const getRazorpay = () => {
+    if (!_razorpay) {
+        _razorpay = new Razorpay({
+            key_id: process.env.RAZORPAY_KEY_ID,
+            key_secret: process.env.RAZORPAY_KEY_SECRET,
+        });
+    }
+    return _razorpay;
 };
+
+// ─── Public ──────────────────────────────────────────────────────────────────
+
+export const getPlans = async (req, res) => {
+    res.json({ success: true, plans: Object.values(PLANS) });
+};
+
+// ─── FREE_TRIAL (no payment) ──────────────────────────────────────────────────
 
 export const selectPlan = async (req, res) => {
     try {
         const { planId } = req.body;
-        const userId = req.user.id;
         const plan = PLANS[planId];
         if (!plan) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid plan"
-            })
+            return res.status(400).json({ success: false, message: "Invalid plan" });
         }
-        const clinic = await Clinic.findOne({ owner: userId });
+
+        const clinic = await Clinic.findOne({ owner: req.user.id });
         if (!clinic) {
-            return res.status(404).json({
-                success: false,
-                message: "Clinic not found"
-            })
+            return res.status(404).json({ success: false, message: "Clinic not found" });
         }
+
         const startDate = new Date();
         const expiryDate = new Date(startDate.getTime() + plan.durationDays * 24 * 60 * 60 * 1000);
-        clinic.subscription = {
-            tier: planId,
-            status: 'ACTIVE',
-            startDate,
-            expiryDate,
-            limits: plan.limits
-        };
+        clinic.subscription = { tier: planId, status: 'ACTIVE', startDate, expiryDate, limits: plan.limits };
         await clinic.save();
 
-        res.json({
-            success: true,
-            message: "Plan activated",
-            subscription: clinic.subscription
-        })
-    }
-    catch (error) {
-        console.log(error);
-        res.status(500).json({
-            success: false,
-            message: error.message
-        });
+        res.json({ success: true, message: "Plan activated", subscription: clinic.subscription });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: error.message });
     }
 };
 
-export const getMyClinic = async (req, res) => {
-    try {
-        const userId = req.user.id;
-        const clinic = await Clinic.findOne({ owner: userId });
+// ─── BASIC / PREMIUM — Step 1: Create Razorpay Order ─────────────────────────
 
+export const createPaymentOrder = async (req, res) => {
+    try {
+        const { planId } = req.body;
+        console.log('[createPaymentOrder] planId:', planId, '| user:', req.user?.id, '| KEY_ID:', process.env.RAZORPAY_KEY_ID ? 'present' : 'MISSING');
+        const plan = PLANS[planId];
+
+        if (!plan) {
+            return res.status(400).json({ success: false, message: 'Invalid plan ID' });
+        }
+        if (plan.price === 0) {
+            return res.status(400).json({ success: false, message: 'Use /select for the free trial plan' });
+        }
+
+        const receipt = `rcpt_${req.user.id.slice(-8)}_${Date.now()}`; // max ~27 chars
+        const order = await getRazorpay().orders.create({
+            amount: plan.price * 100,          // paise
+            currency: 'INR',
+            receipt,
+            notes: { userId: req.user.id, planId },
+        });
+
+        console.log('[createPaymentOrder] Order created:', order.id);
+
+        res.json({
+            success: true,
+            keyId: process.env.RAZORPAY_KEY_ID,  // needed by frontend checkout
+            order,
+            plan: { name: plan.name, price: plan.price },
+        });
+    } catch (error) {
+        console.error('Razorpay order creation error:', error);
+        res.status(500).json({ success: false, message: 'Failed to create payment order' });
+    }
+};
+
+// ─── BASIC / PREMIUM — Step 2: Verify Signature & Activate ──────────────────
+
+export const verifyPayment = async (req, res) => {
+    try {
+        const { razorpay_order_id, razorpay_payment_id, razorpay_signature, planId } = req.body;
+
+        if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature || !planId) {
+            return res.status(400).json({ success: false, message: 'Missing required payment fields' });
+        }
+
+        // HMAC-SHA256 signature check
+        const expectedSignature = crypto
+            .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+            .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+            .digest('hex');
+
+        if (expectedSignature !== razorpay_signature) {
+            return res.status(400).json({ success: false, message: 'Payment verification failed — signature mismatch' });
+        }
+
+        // Activate subscription
+        const plan = PLANS[planId];
+        if (!plan) {
+            return res.status(400).json({ success: false, message: 'Invalid plan ID' });
+        }
+
+        const clinic = await Clinic.findOne({ owner: req.user.id });
         if (!clinic) {
             return res.status(404).json({ success: false, message: 'Clinic not found' });
         }
 
+        const startDate = new Date();
+        const expiryDate = new Date(startDate.getTime() + plan.durationDays * 24 * 60 * 60 * 1000);
+        clinic.subscription = { tier: planId, status: 'ACTIVE', startDate, expiryDate, limits: plan.limits };
+        await clinic.save();
+
+        res.json({ success: true, message: 'Payment verified! Subscription activated.', subscription: clinic.subscription });
+    } catch (error) {
+        console.error('Payment verification error:', error);
+        res.status(500).json({ success: false, message: 'Payment verification failed' });
+    }
+};
+
+// ─── Clinic info ──────────────────────────────────────────────────────────────
+
+export const getMyClinic = async (req, res) => {
+    try {
+        const clinic = await Clinic.findOne({ owner: req.user.id });
+        if (!clinic) {
+            return res.status(404).json({ success: false, message: 'Clinic not found' });
+        }
         res.json({ success: true, clinic });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
