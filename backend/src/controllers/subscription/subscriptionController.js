@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import Razorpay from 'razorpay';
-import Clinic from "../../models/clinicModel.js";
+import Clinic from '../../models/clinicModel.js';
+import Payment from '../../models/paymentModel.js';
 
 const PLANS = {
     FREE_TRIAL: {
@@ -76,7 +77,6 @@ export const selectPlan = async (req, res) => {
 export const createPaymentOrder = async (req, res) => {
     try {
         const { planId } = req.body;
-        console.log('[createPaymentOrder] planId:', planId, '| user:', req.user?.id, '| KEY_ID:', process.env.RAZORPAY_KEY_ID ? 'present' : 'MISSING');
         const plan = PLANS[planId];
 
         if (!plan) {
@@ -86,7 +86,14 @@ export const createPaymentOrder = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Use /select for the free trial plan' });
         }
 
-        const receipt = `rcpt_${req.user.id.slice(-8)}_${Date.now()}`; // max ~27 chars
+        // Find the clinic (needed for the Payment record)
+        const clinic = await Clinic.findOne({ owner: req.user.id });
+        if (!clinic) {
+            return res.status(404).json({ success: false, message: 'Clinic not found' });
+        }
+
+        // Create Razorpay order
+        const receipt = `rcpt_${req.user.id.slice(-8)}_${Date.now()}`;
         const order = await getRazorpay().orders.create({
             amount: plan.price * 100,          // paise
             currency: 'INR',
@@ -94,11 +101,23 @@ export const createPaymentOrder = async (req, res) => {
             notes: { userId: req.user.id, planId },
         });
 
-        console.log('[createPaymentOrder] Order created:', order.id);
+        // Save payment record in DB with status CREATED
+        // This is our audit trail — even if the user abandons payment,
+        // we know they initiated it
+        await Payment.create({
+            clinicId: clinic._id,
+            userId: req.user.id,
+            planId,
+            amount: order.amount,               // stored in paise
+            currency: order.currency,
+            razorpayOrderId: order.id,
+            receipt,
+            status: 'CREATED',
+        });
 
         res.json({
             success: true,
-            keyId: process.env.RAZORPAY_KEY_ID,  // needed by frontend checkout
+            keyId: process.env.RAZORPAY_KEY_ID,
             order,
             plan: { name: plan.name, price: plan.price },
         });
@@ -119,14 +138,31 @@ export const verifyPayment = async (req, res) => {
         }
 
         // HMAC-SHA256 signature check
+        // Razorpay sends: SHA256(order_id + "|" + payment_id) signed with our secret
+        // We recreate this and compare — if they match, the payment is genuine
         const expectedSignature = crypto
             .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
             .update(`${razorpay_order_id}|${razorpay_payment_id}`)
             .digest('hex');
 
         if (expectedSignature !== razorpay_signature) {
+            // Mark payment as FAILED in our records
+            await Payment.findOneAndUpdate(
+                { razorpayOrderId: razorpay_order_id },
+                { status: 'FAILED' }
+            );
             return res.status(400).json({ success: false, message: 'Payment verification failed — signature mismatch' });
         }
+
+        // Signature valid — update payment record to PAID
+        await Payment.findOneAndUpdate(
+            { razorpayOrderId: razorpay_order_id },
+            {
+                razorpayPaymentId: razorpay_payment_id,
+                razorpaySignature: razorpay_signature,
+                status: 'PAID',
+            }
+        );
 
         // Activate subscription
         const plan = PLANS[planId];
@@ -148,6 +184,41 @@ export const verifyPayment = async (req, res) => {
     } catch (error) {
         console.error('Payment verification error:', error);
         res.status(500).json({ success: false, message: 'Payment verification failed' });
+    }
+};
+
+// ─── Payment History ─────────────────────────────────────────────────────────
+
+export const getPaymentHistory = async (req, res) => {
+    try {
+        // Find the owner's clinic
+        const clinic = await Clinic.findOne({ owner: req.user.id });
+        if (!clinic) {
+            return res.status(404).json({ success: false, message: 'Clinic not found' });
+        }
+
+        // Fetch all payments for this clinic, newest first
+        const payments = await Payment.find({ clinicId: clinic._id })
+            .sort({ createdAt: -1 })   // newest first
+            .lean();                    // plain objects (faster, no Mongoose overhead)
+
+        // Transform for the frontend — convert paise to rupees, add plan name
+        const formatted = payments.map(p => ({
+            id: p._id,
+            date: p.createdAt,
+            planId: p.planId,
+            planName: PLANS[p.planId]?.name || p.planId,
+            amount: p.amount / 100,     // paise → rupees for display
+            currency: p.currency,
+            orderId: p.razorpayOrderId,
+            paymentId: p.razorpayPaymentId,
+            status: p.status,
+        }));
+
+        res.json({ success: true, payments: formatted });
+    } catch (error) {
+        console.error('Payment history error:', error);
+        res.status(500).json({ success: false, message: 'Failed to fetch payment history' });
     }
 };
 

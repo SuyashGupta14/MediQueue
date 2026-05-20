@@ -5,6 +5,7 @@ import {
     selectPlan,
     createPaymentOrder,
     verifyPayment,
+    getPaymentHistory,
     getMyClinic,
 } from '../controllers/subscription/subscriptionController.js';
 
@@ -15,8 +16,9 @@ router.get('/plans', getPlans);
 
 // Protected
 router.get('/my-clinic', verifyToken, getMyClinic);
-router.post('/select', verifyToken, selectPlan);          // FREE_TRIAL (no payment)
-router.post('/create-order', verifyToken, createPaymentOrder);   // BASIC / PREMIUM
-router.post('/verify-payment', verifyToken, verifyPayment);      // Verify after checkout
+router.get('/payments', verifyToken, getPaymentHistory);          // Payment history
+router.post('/select', verifyToken, selectPlan);                  // FREE_TRIAL (no payment)
+router.post('/create-order', verifyToken, createPaymentOrder);    // BASIC / PREMIUM
+router.post('/verify-payment', verifyToken, verifyPayment);       // Verify after checkout
 
 export default router;
