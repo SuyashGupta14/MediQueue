@@ -13,6 +13,7 @@ import patientRoutes from './routes/patientRoutes.js';
 import subscriptionRoutes from './routes/subscriptionRoutes.js';
 import teamRoutes from './routes/teamRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
+import webhookRoutes from './routes/webhookRoutes.js';
 import { startTokenCleanupJob } from './jobs/tokenCleanupJob.js';
 
 dotenv.config();
@@ -30,6 +31,10 @@ app.use(cors({
     origin: process.env.FRONTEND_URL || 'http://localhost:5173',
     credentials: true,
 }));
+// Webhook route MUST come before express.json() — it needs the raw body
+// for Razorpay HMAC signature verification
+app.use('/api/webhooks', webhookRoutes);
+
 app.use(express.json());
 app.use(cookieParser());
 
