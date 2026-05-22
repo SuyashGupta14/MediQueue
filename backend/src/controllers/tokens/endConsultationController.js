@@ -67,10 +67,25 @@ export const endConsultation = async (req, res) => {
       });
     }
 
-    // Safety check: ensure exactly one IN_PROGRESS token exists for this doctor
+    // Safety check: ensure exactly one IN_PROGRESS token exists for this doctor TODAY
+    const tokenDateStart = new Date(
+      currentToken.tokenDate.getFullYear(),
+      currentToken.tokenDate.getMonth(),
+      currentToken.tokenDate.getDate()
+    );
+    const tokenDateEnd = new Date(
+      currentToken.tokenDate.getFullYear(),
+      currentToken.tokenDate.getMonth(),
+      currentToken.tokenDate.getDate() + 1
+    );
+
     const activeCount = await Token.countDocuments({
       doctorId: new mongoose.Types.ObjectId(doctorId),
       status: TOKEN_STATUS.IN_PROGRESS,
+      tokenDate: {
+        $gte: tokenDateStart,
+        $lt: tokenDateEnd,
+      },
     }).session(session);
 
     if (activeCount !== 1) {

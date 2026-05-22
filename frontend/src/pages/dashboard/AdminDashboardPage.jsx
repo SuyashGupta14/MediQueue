@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../contexts/AuthContext";
 import axiosInstance from "../../utils/axios";
 import { useMetricsSocket } from "../../hooks/useMetricsSocket";
 
@@ -192,6 +193,7 @@ function Pagination({ page, totalPages, onPage }) {
 
 export const AdminDashboardPage = () => {
   const navigate = useNavigate();
+  const { logout, user } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -271,16 +273,45 @@ export const AdminDashboardPage = () => {
 
         {/* Header */}
         <div style={{ marginBottom: 40 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 8 }}>
-            <div style={{
-              width: 44, height: 44, borderRadius: 14, background: "linear-gradient(135deg, #6366f1, #06b6d4)",
-              display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20
-            }}>🏥</div>
-            <div>
-              <div style={{ fontSize: 28, fontWeight: 800, fontFamily: "'Syne', sans-serif", letterSpacing: -0.5 }}>
-                Admin Dashboard
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+              <div style={{
+                width: 44, height: 44, borderRadius: 14, background: "linear-gradient(135deg, #6366f1, #06b6d4)",
+                display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20
+              }}>🏥</div>
+              <div>
+                <div style={{ fontSize: 28, fontWeight: 800, fontFamily: "'Syne', sans-serif", letterSpacing: -0.5 }}>
+                  Admin Dashboard
+                </div>
+                <div style={{ color: palette.muted, fontSize: 14 }}>Platform-wide overview & clinic management</div>
               </div>
-              <div style={{ color: palette.muted, fontSize: 14 }}>Platform-wide overview & clinic management</div>
+            </div>
+
+            {/* Controls (Logout) */}
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{ textAlign: "right", color: palette.subtle, fontSize: 13 }}>
+                <div style={{ fontWeight: 700, color: palette.text }}>{user?.username || 'Admin'}</div>
+                <div style={{ color: palette.muted, fontSize: 12 }}>{user?.role || 'ADMIN'}</div>
+              </div>
+              <button
+                onClick={async () => {
+                  try {
+                    await logout();
+                  } catch (e) {
+                    console.error('Admin logout error', e);
+                  } finally {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    navigate('/login', { replace: true });
+                  }
+                }}
+                style={{
+                  background: 'transparent', border: `1px solid ${palette.border}`, color: palette.accent5,
+                  padding: '8px 12px', borderRadius: 10, cursor: 'pointer', fontWeight: 700
+                }}
+              >
+                Logout
+              </button>
             </div>
           </div>
         </div>

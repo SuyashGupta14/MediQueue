@@ -80,10 +80,14 @@ export const startConsultation = async (req, res) => {
       });
     }
 
-    // Safety check: Ensure doctor does not have any other IN_PROGRESS token
+    // Safety check: Ensure doctor does not have any other IN_PROGRESS token TODAY
     const activeTokenCount = await Token.countDocuments({
       doctorId: new mongoose.Types.ObjectId(doctorId),
       status: TOKEN_STATUS.IN_PROGRESS,
+      tokenDate: {
+        $gte: tokenDateStart,
+        $lt: tokenDateEnd,
+      },
     }).session(session);
 
     if (activeTokenCount !== 0) {
