@@ -235,3 +235,28 @@ export const getMyClinic = async (req, res) => {
         res.status(500).json({ success: false, message: error.message });
     }
 };
+
+export const updateClinicInfo = async (req, res) => {
+    try {
+        const { name, contact, address, settings } = req.body;
+        
+        // Find the clinic belonging to the logged-in owner
+        const clinic = await Clinic.findOne({ owner: req.user.id });
+        if (!clinic) {
+            return res.status(404).json({ success: false, message: 'Clinic not found' });
+        }
+
+        // Update allowed fields
+        if (name) clinic.name = name;
+        if (contact) clinic.contact = { ...clinic.contact, ...contact };
+        if (address) clinic.address = { ...clinic.address, ...address };
+        if (settings) clinic.settings = { ...clinic.settings, ...settings };
+
+        await clinic.save();
+
+        res.json({ success: true, message: 'Clinic information updated successfully', clinic });
+    } catch (error) {
+        console.error('Update clinic error:', error);
+        res.status(500).json({ success: false, message: 'Failed to update clinic information' });
+    }
+};
