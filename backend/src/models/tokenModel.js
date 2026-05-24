@@ -108,6 +108,10 @@ const tokenSchema = new mongoose.Schema({
     cancelReason: {
         type: String,
         default: null
+    },
+    isEmergency: {
+        type: Boolean,
+        default: false
     }
 }, {
     timestamps: true // Adds createdAt and updatedAt automatically

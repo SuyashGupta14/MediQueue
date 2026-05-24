@@ -53,7 +53,7 @@ export const ReceptionistDashboardPage = () => {
   const [doctors, setDoctors] = useState([]);
   const [selectedDoctor, setSelectedDoctor] = useState('');
   const [selectedDate, setSelectedDate] = useState(
-    new Date().toISOString().split('T')[0]
+    new Date().toLocaleDateString('en-CA')
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,6 +63,7 @@ export const ReceptionistDashboardPage = () => {
     patientName: '',
     patientPhone: '',
     patientEmail: '',
+    isEmergency: false,
   });
   const [actionLoading, setActionLoading] = useState(false);
   const [lastRefresh, setLastRefresh] = useState(new Date());
@@ -154,6 +155,7 @@ export const ReceptionistDashboardPage = () => {
         name: newToken.patientName,
         phone: newToken.patientPhone,
         email: newToken.patientEmail,
+        isEmergency: newToken.isEmergency,
       });
 
       if (response.success) {
@@ -171,16 +173,27 @@ export const ReceptionistDashboardPage = () => {
             tokenNumber: created.tokenNumber,
             patientName: created.patientName,
             patientPhone: created.patientPhone,
+            patientEmail: created.patientEmail,
             status: created.status,
+            isEmergency: created.isEmergency,
             tokenDate: created.tokenDate,
             trackingSlug: created.trackingSlug,
             trackingLink: created.trackingLink,
             createdAt: created.createdAt,
           };
 
+          const updatedWaiting = [...(prev.waiting || []), newEntry].sort((a, b) => {
+            const aEmerg = a.isEmergency ? 1 : 0;
+            const bEmerg = b.isEmergency ? 1 : 0;
+            if (aEmerg !== bEmerg) {
+              return bEmerg - aEmerg; // emergencies first
+            }
+            return new Date(a.createdAt) - new Date(b.createdAt); // oldest first
+          });
+
           return {
             ...prev,
-            waiting: [...(prev.waiting || []), newEntry],
+            waiting: updatedWaiting,
             summary: {
               ...prev.summary,
               totalTokens: (prev.summary?.totalTokens || 0) + 1,
@@ -191,7 +204,7 @@ export const ReceptionistDashboardPage = () => {
 
         setLastRefresh(new Date());
         setShowCreateModal(false);
-        setNewToken({ doctorId: '', patientName: '', patientPhone: '', patientEmail: '' });
+        setNewToken({ doctorId: '', patientName: '', patientPhone: '', patientEmail: '', isEmergency: false });
         toast.success(`Token #${created.tokenNumber} created!`);
       } else {
         throw new Error(response.message || 'Token creation failed');
@@ -228,8 +241,8 @@ export const ReceptionistDashboardPage = () => {
             : prev.cancelled || [],
           summary: {
             ...prev.summary,
-            totalTokens: Math.max(0, (prev.summary?.totalTokens || 0) - 1),
             waitingCount: Math.max(0, (prev.summary?.waitingCount || 0) - 1),
+            cancelledCount: (prev.summary?.cancelledCount || 0) + 1,
           },
         };
       });
@@ -508,6 +521,19 @@ export const ReceptionistDashboardPage = () => {
               placeholder="Enter email (optional)"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
             />
+          </div>
+
+          <div className="flex items-center space-x-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+            <input
+              type="checkbox"
+              id="isEmergency"
+              checked={newToken.isEmergency}
+              onChange={(e) => setNewToken({ ...newToken, isEmergency: e.target.checked })}
+              className="w-4 h-4 text-red-600 border-red-300 rounded focus:ring-red-500 focus:ring-2 focus:ring-offset-0 cursor-pointer"
+            />
+            <label htmlFor="isEmergency" className="text-sm font-medium text-red-800 cursor-pointer select-none">
+              🚨 Mark as Emergency Priority (Jumps to position 1)
+            </label>
           </div>
 
           <div className="flex space-x-3 pt-4">

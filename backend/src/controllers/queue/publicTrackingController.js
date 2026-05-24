@@ -39,12 +39,18 @@ export const trackToken = async (req, res) => {
         let estimatedWaitMinutes = null;
 
         if (token.status === TOKEN_STATUS.WAITING) {
-            // Count all WAITING tokens created before this one for the same doctor on the same date
+            const isEmergency = token.isEmergency === true;
+            // Count all WAITING tokens in front of this one (by emergency status and creation date)
             const positionCount = await Token.countDocuments({
                 doctorId: token.doctorId._id,
                 tokenDate: token.tokenDate,
                 status: TOKEN_STATUS.WAITING,
-                createdAt: { $lt: token.createdAt },
+                $or: isEmergency
+                  ? [{ isEmergency: true, createdAt: { $lt: token.createdAt } }]
+                  : [
+                      { isEmergency: true },
+                      { isEmergency: { $ne: true }, createdAt: { $lt: token.createdAt } }
+                    ]
             });
 
             queuePosition = positionCount + 1;
@@ -80,6 +86,7 @@ export const trackToken = async (req, res) => {
                     tokenNumber: token.tokenNumber,
                     status: token.status,
                     patientName: token.patientInfo?.name || "Patient",
+                    isEmergency: token.isEmergency || false,
                     tokenDate: token.tokenDate,
                     createdAt: token.createdAt,
                     actualStartTime: token.actualStartTime,

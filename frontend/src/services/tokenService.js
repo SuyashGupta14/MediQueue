@@ -8,7 +8,8 @@ export const tokenService = {
         doctorId,
         patientName: patientInfo.name,
         patientPhone: patientInfo.phone,
-        patientEmail: patientInfo.email
+        patientEmail: patientInfo.email,
+        isEmergency: patientInfo.isEmergency || false
       });
       return response.data;
     } catch (error) {

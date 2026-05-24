@@ -135,10 +135,20 @@ export const cancelToken = async (req, res) => {
       cancelReason: cancelReason || null,
     };
 
-    // Step 2: DELETE the token completely (allows patient to rebook)
-    const deletedToken = await Token.findByIdAndDelete(tokenId).session(session);
+    // Step 2: Mark the token as CANCELLED with cancel reason
+    const cancelledToken = await Token.findByIdAndUpdate(
+      tokenId,
+      {
+        status: TOKEN_STATUS.CANCELLED,
+        cancelReason: cancelReason || "Cancelled by receptionist/doctor/patient",
+        queuePosition: null, // clear position since it's no longer waiting
+        expectedWaitMinutes: null,
+        expectedStartTime: null,
+      },
+      { new: true, session }
+    );
 
-    if (!deletedToken) {
+    if (!cancelledToken) {
       await session.abortTransaction();
       return res.status(409).json({
         success: false,
@@ -173,7 +183,7 @@ export const cancelToken = async (req, res) => {
       const cancelledTokenData = {
         tokenId: tokenDetails.tokenId,
         tokenNumber: tokenDetails.tokenNumber,
-        status: 'DELETED',
+        status: TOKEN_STATUS.CANCELLED,
         cancelReason: tokenDetails.cancelReason,
       };
 
@@ -204,7 +214,7 @@ export const cancelToken = async (req, res) => {
         cancelledToken: {
           tokenId: tokenDetails.tokenId,
           tokenNumber: tokenDetails.tokenNumber,
-          status: 'DELETED',
+          status: TOKEN_STATUS.CANCELLED,
           cancelReason: tokenDetails.cancelReason,
         },
         queueUpdated: true,

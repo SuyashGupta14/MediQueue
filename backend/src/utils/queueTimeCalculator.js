@@ -47,13 +47,13 @@ export const recalculateExpectedTimesForWaitingTokens = async (
   averageConsultationMinutes,
   session
 ) => {
-  // Fetch all WAITING tokens for this doctor on this date, sorted by creation order
+  // Fetch all WAITING tokens for this doctor on this date, sorted by emergency priority first, then creation order
   const waitingTokens = await Token.find({
     doctorId: new mongoose.Types.ObjectId(doctorId),
     tokenDate: tokenDate,
     status: TOKEN_STATUS.WAITING,
   })
-    .sort({ createdAt: 1 })
+    .sort({ isEmergency: -1, createdAt: 1 })
     .session(session);
 
   // Get current time
