@@ -9,6 +9,7 @@ import {
   broadcastTokenCreated,
   broadcastMetricsUpdate,
 } from "../../services/socket/socketService.js";
+import { recalculateExpectedTimesForWaitingTokens } from "../../utils/queueTimeCalculator.js";
 
 /**
  * Create Token Flow (Walk-in Patient Support):
@@ -23,7 +24,7 @@ export const createToken = async (req, res) => {
   session.startTransaction();
 
   try {
-    const { doctorId, patientName, patientPhone, patientEmail } = req.body;
+    const { doctorId, patientName, patientPhone, patientEmail, isEmergency } = req.body;
 
     // Validation: Check if doctorId is provided
     if (!doctorId) {
@@ -107,6 +108,7 @@ export const createToken = async (req, res) => {
       tokenNumber: nextTokenNumber,
       tokenDate: tokenDate,
       status: TOKEN_STATUS.WAITING,
+      isEmergency: isEmergency === true || isEmergency === 'true',
       trackingSlug: trackingSlug,
       trackingLink: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/track/${trackingSlug}`,
       actualStartTime: null,
@@ -115,6 +117,14 @@ export const createToken = async (req, res) => {
 
     // Save the token within the transaction
     await newToken.save({ session });
+
+    // Recalculate expected times for all WAITING tokens of this doctor today
+    await recalculateExpectedTimesForWaitingTokens(
+      doctorId,
+      tokenDate,
+      doctor.averageConsultationMinutes || 15,
+      session
+    );
 
     // Commit the transaction
     await session.commitTransaction();
@@ -127,6 +137,7 @@ export const createToken = async (req, res) => {
         patientName: newToken.patientInfo.name,
         patientPhone: newToken.patientInfo.phone,
         status: newToken.status,
+        isEmergency: newToken.isEmergency,
         tokenDate: newToken.tokenDate,
         trackingSlug: newToken.trackingSlug,
         trackingLink: newToken.trackingLink,
@@ -172,6 +183,7 @@ export const createToken = async (req, res) => {
           patientName: newToken.patientInfo.name,
           patientPhone: newToken.patientInfo.phone,
           status: newToken.status,
+          isEmergency: newToken.isEmergency,
           tokenDate: newToken.tokenDate,
           trackingSlug: newToken.trackingSlug,
           trackingLink: newToken.trackingLink,

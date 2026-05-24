@@ -17,6 +17,7 @@ const formatTokenData = (token, includePosition = false, position = 0) => {
     patientPhone: isWalkIn ? token.patientInfo?.phone : null,
     isWalkIn: isWalkIn,
     status: token.status,
+    isEmergency: token.isEmergency || false,
     trackingLink: token.trackingLink,
     createdAt: token.createdAt,
   };
@@ -61,7 +62,7 @@ export const getDoctorQueueToday = async (req, res) => {
       },
     })
       .populate("patientId", "username email")
-      .sort({ createdAt: 1 });
+      .sort({ isEmergency: -1, createdAt: 1 });
 
     // Separate tokens by status
     const inProgressToken = tokens.find(
@@ -72,6 +73,9 @@ export const getDoctorQueueToday = async (req, res) => {
     );
     const completedTokens = tokens.filter(
       (token) => token.status === TOKEN_STATUS.COMPLETED
+    );
+    const cancelledTokens = tokens.filter(
+      (token) => token.status === TOKEN_STATUS.CANCELLED
     );
 
     // Format response with walk-in patient support
@@ -95,6 +99,7 @@ export const getDoctorQueueToday = async (req, res) => {
         inProgressCount: inProgressToken ? 1 : 0,
         waitingCount: waitingTokens.length,
         completedCount: completedTokens.length,
+        cancelledCount: cancelledTokens.length,
       },
     };
 

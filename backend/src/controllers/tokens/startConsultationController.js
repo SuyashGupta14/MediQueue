@@ -131,6 +131,7 @@ export const startConsultation = async (req, res) => {
         tokenNumber: startedToken.tokenNumber,
         patientId: startedToken.patientId,
         status: startedToken.status,
+        isEmergency: startedToken.isEmergency || false,
         actualStartTime: startedToken.actualStartTime,
       };
 
@@ -143,6 +144,7 @@ export const startConsultation = async (req, res) => {
             tokenNumber: startedToken.tokenNumber,
             status: TOKEN_STATUS.IN_PROGRESS,
             patientName: startedToken.patientInfo?.name || 'Patient',
+            isEmergency: startedToken.isEmergency || false,
             tokenDate: startedToken.tokenDate,
             actualStartTime: startedToken.actualStartTime,
             actualEndTime: null,
@@ -164,7 +166,7 @@ export const startConsultation = async (req, res) => {
         tokenDate: startedToken.tokenDate,
         status: TOKEN_STATUS.WAITING,
         trackingSlug: { $ne: null },
-      }).sort({ createdAt: 1 });
+      }).sort({ isEmergency: -1, createdAt: 1 });
 
       waitingTokens.forEach((wt, index) => {
         if (wt.trackingSlug) {
@@ -173,6 +175,7 @@ export const startConsultation = async (req, res) => {
               tokenNumber: wt.tokenNumber,
               status: TOKEN_STATUS.WAITING,
               patientName: wt.patientInfo?.name || 'Patient',
+              isEmergency: wt.isEmergency || false,
               tokenDate: wt.tokenDate,
               actualStartTime: null,
               actualEndTime: null,
@@ -202,6 +205,7 @@ export const startConsultation = async (req, res) => {
           tokenNumber: startedToken.tokenNumber,
           patientId: startedToken.patientId,
           status: startedToken.status,
+          isEmergency: startedToken.isEmergency || false,
           actualStartTime: startedToken.actualStartTime,
           tokenDate: startedToken.tokenDate,
         },

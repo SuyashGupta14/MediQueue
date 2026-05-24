@@ -130,7 +130,18 @@ export const getClinicTokenRecords = async (req, res) => {
 
         // Parse date using local time to match receptionist and queue overview logic
         // This avoids UTC vs local time mismatches that cause tokens to not appear
-        const parsedDate = new Date(date);
+        let parsedDate;
+        const dateRegex = /^(\d{4})-(\d{2})-(\d{2})$/;
+        const match = String(date).match(dateRegex);
+        if (match) {
+            const year = parseInt(match[1]);
+            const month = parseInt(match[2]) - 1; // 0-indexed
+            const day = parseInt(match[3]);
+            parsedDate = new Date(year, month, day);
+        } else {
+            parsedDate = new Date(date);
+        }
+
         const dayStart = new Date(
             parsedDate.getFullYear(),
             parsedDate.getMonth(),
@@ -181,6 +192,7 @@ export const getClinicTokenRecords = async (req, res) => {
                 patientName: patientName,
                 patientEmail: patientEmail,
                 patientPhone: token.patientInfo?.phone || '',
+                isEmergency: token.isEmergency || false,
                 cancelReason: token.cancelReason || null,
                 actualStartTime: token.actualStartTime || null,
                 actualEndTime: token.actualEndTime || null,

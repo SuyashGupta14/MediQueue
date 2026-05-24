@@ -18,6 +18,7 @@ const formatTokenData = (token, includePosition = false, position = 0) => {
     patientPhone: isWalkIn ? token.patientInfo?.phone : null,
     isWalkIn: isWalkIn,
     status: token.status,
+    isEmergency: token.isEmergency || false,
     trackingLink: token.trackingLink,
     createdAt: token.createdAt,
   };
@@ -58,7 +59,19 @@ export const getReceptionistQueue = async (req, res) => {
     }
 
     // Parse and validate the date
-    const parsedDate = new Date(date);
+    // Parse and validate the date safely using local timezone to avoid UTC shifts
+    let parsedDate;
+    const dateRegex = /^(\d{4})-(\d{2})-(\d{2})$/;
+    const match = String(date).match(dateRegex);
+    if (match) {
+      const year = parseInt(match[1]);
+      const month = parseInt(match[2]) - 1; // 0-indexed
+      const day = parseInt(match[3]);
+      parsedDate = new Date(year, month, day);
+    } else {
+      parsedDate = new Date(date);
+    }
+
     if (isNaN(parsedDate.getTime())) {
       return res.status(400).json({
         success: false,
@@ -88,7 +101,7 @@ export const getReceptionistQueue = async (req, res) => {
       },
     })
       .populate("patientId", "username email")
-      .sort({ createdAt: 1 });
+      .sort({ isEmergency: -1, createdAt: 1 });
 
     // Group tokens by status
     const inProgressToken = tokens.find(

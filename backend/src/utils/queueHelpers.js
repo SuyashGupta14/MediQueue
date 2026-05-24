@@ -25,7 +25,7 @@ export const getDoctorQueueByDate = async (doctorId, tokenDate, session) => {
         tokenDate: new Date(tokenDate.getFullYear(), tokenDate.getMonth(), tokenDate.getDate())
     })
         .session(session)
-        .sort({ createdAt: 1 });
+        .sort({ isEmergency: -1, createdAt: 1 });
 
     return {
         waiting: tokens.filter(t => t.status === TOKEN_STATUS.WAITING),

@@ -144,7 +144,7 @@ export const endConsultation = async (req, res) => {
       session
     );
 
-    // Step 5: Find the next WAITING token for this doctor (FIFO - earliest created)
+    // Step 5: Find the next WAITING token for this doctor (Emergency first, then FIFO)
     const nextToken = await Token.findOne({
       doctorId: new mongoose.Types.ObjectId(doctorId),
       status: TOKEN_STATUS.WAITING,
@@ -152,7 +152,7 @@ export const endConsultation = async (req, res) => {
       actualStartTime: null,
       actualEndTime: null,
     })
-      .sort({ createdAt: 1 })
+      .sort({ isEmergency: -1, createdAt: 1 })
       .session(session);
 
     // Step 6: If a next token exists, move it to IN_PROGRESS
@@ -180,6 +180,7 @@ export const endConsultation = async (req, res) => {
         tokenId: completedToken._id,
         tokenNumber: completedToken.tokenNumber,
         status: completedToken.status,
+        isEmergency: completedToken.isEmergency || false,
         actualEndTime: completedToken.actualEndTime,
         durationMinutes,
       };
@@ -189,6 +190,7 @@ export const endConsultation = async (req, res) => {
             tokenId: nextToken._id,
             tokenNumber: nextToken.tokenNumber,
             status: TOKEN_STATUS.IN_PROGRESS,
+            isEmergency: nextToken.isEmergency || false,
             actualStartTime: startTime,
           }
         : null;
@@ -215,6 +217,7 @@ export const endConsultation = async (req, res) => {
             tokenNumber: completedToken.tokenNumber,
             status: TOKEN_STATUS.COMPLETED,
             patientName: completedToken.patientInfo?.name || 'Patient',
+            isEmergency: completedToken.isEmergency || false,
             tokenDate: completedToken.tokenDate,
             actualStartTime: completedToken.actualStartTime,
             actualEndTime: completedToken.actualEndTime,
@@ -232,6 +235,7 @@ export const endConsultation = async (req, res) => {
             tokenNumber: nextToken.tokenNumber,
             status: TOKEN_STATUS.IN_PROGRESS,
             patientName: nextToken.patientInfo?.name || 'Patient',
+            isEmergency: nextToken.isEmergency || false,
             tokenDate: nextToken.tokenDate,
             actualStartTime: startTime,
             actualEndTime: null,
@@ -250,7 +254,7 @@ export const endConsultation = async (req, res) => {
         tokenDate: currentToken.tokenDate,
         status: TOKEN_STATUS.WAITING,
         trackingSlug: { $ne: null },
-      }).sort({ createdAt: 1 });
+      }).sort({ isEmergency: -1, createdAt: 1 });
 
       remainingWaiting.forEach((wt, index) => {
         if (wt.trackingSlug) {
@@ -267,6 +271,7 @@ export const endConsultation = async (req, res) => {
               tokenNumber: wt.tokenNumber,
               status: TOKEN_STATUS.WAITING,
               patientName: wt.patientInfo?.name || 'Patient',
+              isEmergency: wt.isEmergency || false,
               tokenDate: wt.tokenDate,
               actualStartTime: null,
               actualEndTime: null,

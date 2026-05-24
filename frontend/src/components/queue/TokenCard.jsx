@@ -45,11 +45,11 @@ export const TokenCard = ({
   };
 
   return (
-    <Card className={`hover:shadow-lg transition-shadow h-full flex flex-col ${className}`}>
+    <Card className={`hover:shadow-lg transition-all duration-300 h-full flex flex-col ${token.isEmergency ? 'border-red-300 bg-red-50/30' : ''} ${className}`}>
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center space-x-3">
-          <div className="flex items-center justify-center w-12 h-12 bg-teal-100 rounded-lg">
-            <span className="text-xl font-bold text-teal-600">
+          <div className={`flex items-center justify-center w-12 h-12 rounded-lg ${token.isEmergency ? 'bg-red-100' : 'bg-teal-100'}`}>
+            <span className={`text-xl font-bold ${token.isEmergency ? 'text-red-600' : 'text-teal-600'}`}>
               #{token.tokenNumber}
             </span>
           </div>
@@ -57,9 +57,16 @@ export const TokenCard = ({
             <h3 className="font-semibold text-gray-900">
               Token #{token.tokenNumber}
             </h3>
-            <Badge variant={getStatusVariant(token.status)} size="sm" className="mt-1">
-              {token.status}
-            </Badge>
+            <div className="flex flex-wrap gap-1.5 mt-1 items-center">
+              <Badge variant={getStatusVariant(token.status)} size="sm">
+                {token.status}
+              </Badge>
+              {token.isEmergency && (
+                <Badge variant="danger" size="sm" className="animate-pulse font-bold bg-red-600 text-white flex items-center gap-0.5">
+                  🚨 EMERGENCY
+                </Badge>
+              )}
+            </div>
           </div>
         </div>
       </div>
