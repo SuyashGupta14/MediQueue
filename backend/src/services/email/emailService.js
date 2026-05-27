@@ -270,3 +270,68 @@ export const sendTrackingLinkEmail = async ({ to, patientName, tokenNumber, trac
         return { success: false, error: error.message };
     }
 };
+
+/**
+ * Send email verification to a new patient account
+ * Points to PATIENT_PORTAL_URL (port 5174) not the clinic frontend (5173)
+ */
+export const sendPatientVerificationEmail = async (email, token, patientName) => {
+    const verificationUrl = `${process.env.PATIENT_PORTAL_URL || 'http://localhost:5174'}/verify/${token}`;
+
+    const mailOptions = {
+        from: `"MediQueue" <${process.env.SMTP_USER}>`,
+        to: email,
+        subject: 'Verify Your MediQueue Patient Account',
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <div style="background: linear-gradient(135deg, #0d9488, #059669); padding: 30px; text-align: center;">
+                    <h1 style="color: white; margin: 0;">MediQueue</h1>
+                    <p style="color: rgba(255,255,255,0.9); margin-top: 5px;">Patient Portal</p>
+                </div>
+
+                <div style="padding: 30px; background: #f9fafb;">
+                    <h2 style="color: #1f2937;">Welcome, ${patientName}!</h2>
+                    <p style="color: #4b5563; font-size: 16px;">
+                        Thanks for signing up on MediQueue. Please verify your email
+                        to activate your account and start booking appointments.
+                    </p>
+
+                    <div style="text-align: center; margin: 30px 0;">
+                        <a href="${verificationUrl}"
+                           style="background: #0d9488; color: white; padding: 14px 30px;
+                                  text-decoration: none; border-radius: 8px; font-weight: bold;
+                                  display: inline-block;">
+                            Verify Email Address
+                        </a>
+                    </div>
+
+                    <p style="color: #6b7280; font-size: 14px;">
+                        Or copy this link:<br>
+                        <a href="${verificationUrl}" style="color: #0d9488;">${verificationUrl}</a>
+                    </p>
+
+                    <p style="color: #9ca3af; font-size: 12px; margin-top: 30px;">
+                        This link expires in 24 hours. If you didn't create this account,
+                        please ignore this email.
+                    </p>
+                </div>
+
+                <div style="background: #1f2937; padding: 20px; text-align: center;">
+                    <p style="color: #9ca3af; margin: 0; font-size: 12px;">
+                        © 2026 MediQueue. All rights reserved.
+                    </p>
+                </div>
+            </div>
+        `
+    };
+
+    try {
+        const emailTransporter = getTransporter();
+        const info = await emailTransporter.sendMail(mailOptions);
+        console.log('✅ Patient verification email sent:', info.messageId);
+        return { success: true, messageId: info.messageId };
+    } catch (error) {
+        console.error('❌ Patient verification email error:', error.message);
+        return { success: false, error: error.message };
+    }
+};
