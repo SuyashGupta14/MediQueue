@@ -6,6 +6,7 @@ import { createToken } from '../controllers/tokens/createTokenController.js';
 import { cancelToken } from '../controllers/tokens/cancelTokenController.js';
 import { getReceptionistQueue } from '../controllers/queue/receptionistQueueController.js';
 import { getUsersByRole } from '../controllers/users/getUsersByRoleController.js';
+import { checkTokenLimits } from '../middlewares/checkSubscriptionLimits.js';
 
 const router = express.Router();
 
@@ -35,7 +36,7 @@ router.get('/queue', getReceptionistQueue);
 
 // Token Management Routes
 // Create token: Add patient to doctor's queue
-router.post('/tokens', createToken);
+router.post('/tokens', checkTokenLimits, createToken);
 
 // Cancel token: Receptionist can cancel any WAITING token
 router.patch('/tokens/:tokenId/cancel', cancelToken);

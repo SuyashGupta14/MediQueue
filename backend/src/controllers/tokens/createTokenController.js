@@ -118,6 +118,13 @@ export const createToken = async (req, res) => {
     // Save the token within the transaction
     await newToken.save({ session });
 
+    // Increment tokensThisMonth count for the clinic within the session
+    await Clinic.findByIdAndUpdate(
+      req.user.clinicId,
+      { $inc: { "usage.tokensThisMonth": 1 } },
+      { session }
+    );
+
     // Recalculate expected times for all WAITING tokens of this doctor today
     await recalculateExpectedTimesForWaitingTokens(
       doctorId,
