@@ -112,12 +112,39 @@ const tokenSchema = new mongoose.Schema({
     isEmergency: {
         type: Boolean,
         default: false
+    },
+
+    // ─── Phase 2: Patient Discovery Platform ─────────────────────────────────
+
+    // How was this token created? Walk-in via receptionist or via online booking request
+    source: {
+        type: String,
+        enum: ['WALK_IN', 'ONLINE_BOOKING'],
+        default: 'WALK_IN'
+    },
+
+    // Back-reference to the AppointmentRequest that triggered this token
+    // null for walk-in tokens
+    appointmentRequestId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'AppointmentRequest',
+        default: null
+    },
+
+    // Queue display order for receptionist shuffling
+    // null = use tokenNumber order (default FIFO behaviour — fully backward compatible)
+    // When set, drives the live queue position shown on tracking pages
+    // tokenNumber is NEVER changed — it's the immutable original booking sequence
+    sortOrder: {
+        type: Number,
+        default: null
     }
+
 }, {
     timestamps: true // Adds createdAt and updatedAt automatically
 });
 
-// Indexes for efficient querying with multi-clinic support
+// ─── Indexes ─────────────────────────────────────────────────────────────────
 
 // Get tokens for a clinic + doctor + date
 tokenSchema.index({ clinicId: 1, doctorId: 1, tokenDate: 1, createdAt: 1 });
@@ -127,6 +154,10 @@ tokenSchema.index({ clinicId: 1, doctorId: 1, status: 1, queuePosition: 1 });
 
 // Unique token number per doctor per day per clinic
 tokenSchema.index({ clinicId: 1, doctorId: 1, tokenDate: 1, tokenNumber: 1 }, { unique: true });
+
+// Phase 2 — Sorted queue: sortOrder takes priority, falls back to tokenNumber
+// Used by all queue display and tracking position calculations
+tokenSchema.index({ clinicId: 1, doctorId: 1, tokenDate: 1, sortOrder: 1, tokenNumber: 1 });
 
 // Fast tracking slug lookup (already has unique: true on field, no need for duplicate index)
 

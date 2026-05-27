@@ -101,16 +101,83 @@ const clinicSchema = new mongoose.Schema({
 
     // Status
     isActive: { type: Boolean, default: true },
-    isVerified: { type: Boolean, default: false }
+    isVerified: { type: Boolean, default: false },
+
+    // ─── Phase 2: Patient Discovery Platform ─────────────────────────────────
+
+    // Short description shown on clinic detail page (max 500 chars)
+    description: {
+        type: String,
+        maxlength: [500, 'Description cannot exceed 500 characters'],
+        default: null,
+        trim: true
+    },
+
+    // Treatments offered — used for search filtering (e.g. ['dental', 'ortho'])
+    treatments: [{
+        type: String,
+        trim: true,
+        lowercase: true
+    }],
+
+    // Clinic photos stored in S3 — each entry has a public URL + S3 key for deletion
+    images: [{
+        url: { type: String, required: true },   // CloudFront/S3 public URL
+        key: { type: String, required: true }    // S3 object key (e.g. clinics/abc/img.jpg)
+    }],
+
+    // Controls whether clinic appears in patient portal search
+    // Default true — every clinic is listed unless they opt out
+    isPubliclyListed: {
+        type: Boolean,
+        default: true
+    },
+
+    // Denormalized ratings — updated on every new review via aggregation
+    // Avoids expensive Review collection joins on every search query
+    ratingsCache: {
+        averageRating: { type: Number, default: 0, min: 0, max: 5 },
+        totalReviews:  { type: Number, default: 0, min: 0 }
+    },
+
+    // Online appointment booking settings
+    bookingSettings: {
+        // Master switch — clinics opt in to accept online booking requests
+        acceptOnlineBookings: { type: Boolean, default: false },
+
+        // Max online booking requests allowed per slot (Morning / Evening)
+        // Walk-in tokens are NOT counted against this limit
+        maxBookingsPerSlot: { type: Number, default: 20, min: 1 },
+
+        // Time slots auto-generated from settings.workingHours
+        // label: 'Morning' | 'Evening', start/end in 'HH:mm' 24h format
+        slots: [{
+            label: { type: String, enum: ['Morning', 'Evening'], required: true },
+            start: { type: String, required: true },  // e.g. '09:00'
+            end:   { type: String, required: true }   // e.g. '13:00'
+        }]
+    }
 
 }, {
     timestamps: true
 });
 
-// Indexes
-clinicSchema.index({ slug: 1 }, { unique: true });
+// ─── Indexes ─────────────────────────────────────────────────────────────────
+
+// Existing
+// Note: slug index is defined via `unique: true` on the field — no need to repeat here
 clinicSchema.index({ owner: 1 });
 clinicSchema.index({ 'subscription.status': 1 });
+
+// Phase 2 — Patient Discovery
+// Full-text search on clinic name and city
+clinicSchema.index({ name: 'text', 'address.city': 'text' });
+
+// City + listing status — drives the city-filtered search results page
+clinicSchema.index({ 'address.city': 1, isActive: 1, isPubliclyListed: 1 });
+
+// Treatment filter — $elemMatch / $in queries on treatments array
+clinicSchema.index({ treatments: 1 });
 
 const Clinic = mongoose.model('Clinic', clinicSchema);
 export default Clinic;
