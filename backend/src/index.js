@@ -17,6 +17,7 @@ import webhookRoutes from './routes/webhookRoutes.js';
 import { startTokenCleanupJob } from './jobs/tokenCleanupJob.js';
 // Phase 2 — Patient Discovery Platform
 import patientAuthRoutes from './routes/patientAuthRoutes.js';
+import clinicDiscoveryRoutes from './routes/clinicDiscoveryRoutes.js';
 
 dotenv.config();
 
@@ -69,6 +70,7 @@ app.use('/api/team', teamRoutes);
 app.use('/api/track', publicRoutes);
 // Phase 2 — Patient Discovery Platform
 app.use('/api/patient-auth', patientAuthRoutes);
+app.use('/api/discover', clinicDiscoveryRoutes);
 
 app.get('/', (req, res) => {
     res.json({ message: 'MediQueue API is running!' });
