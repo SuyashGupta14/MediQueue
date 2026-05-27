@@ -15,6 +15,8 @@ import teamRoutes from './routes/teamRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
 import webhookRoutes from './routes/webhookRoutes.js';
 import { startTokenCleanupJob } from './jobs/tokenCleanupJob.js';
+// Phase 2 — Patient Discovery Platform
+import patientAuthRoutes from './routes/patientAuthRoutes.js';
 
 dotenv.config();
 
@@ -27,8 +29,20 @@ startTokenCleanupJob();
 
 const io = initializeSocket(httpServer);
 
+// Allow both clinic portal and patient portal origins
+const allowedOrigins = [
+    process.env.FRONTEND_URL        || 'http://localhost:5173',
+    process.env.PATIENT_PORTAL_URL  || 'http://localhost:5174'
+];
 app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin: (origin, callback) => {
+        // Allow requests with no origin (curl, Postman, server-to-server)
+        if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+        } else {
+            callback(new Error(`CORS: origin ${origin} not allowed`));
+        }
+    },
     credentials: true,
 }));
 // Webhook route MUST come before express.json() — it needs the raw body
@@ -53,6 +67,8 @@ app.use('/api/patient', patientRoutes);
 app.use('/api/subscription', subscriptionRoutes);
 app.use('/api/team', teamRoutes);
 app.use('/api/track', publicRoutes);
+// Phase 2 — Patient Discovery Platform
+app.use('/api/patient-auth', patientAuthRoutes);
 
 app.get('/', (req, res) => {
     res.json({ message: 'MediQueue API is running!' });
