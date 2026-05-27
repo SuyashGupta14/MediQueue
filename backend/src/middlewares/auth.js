@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/userModel.js';
+import Clinic from '../models/clinicModel.js';
 
 export const verifyToken = async (req, res, next) => {
     try {
@@ -29,6 +30,16 @@ export const verifyToken = async (req, res, next) => {
                 success: false,
                 message: 'Your account has been deactivated by the clinic owner'
             });
+        }
+
+        if (user.clinicId) {
+            const clinic = await Clinic.findById(user.clinicId);
+            if (clinic && !clinic.isActive) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Your clinic has been suspended. Please contact support.'
+                });
+            }
         }
 
         req.user = decoded;

@@ -1,4 +1,5 @@
 import User from '../../models/userModel.js';
+import Clinic from '../../models/clinicModel.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
@@ -46,6 +47,17 @@ export const login = async (req, res) => {
                 success: false,
                 message: 'Your account has been deactivated by the clinic owner. Please contact them for access.'
             });
+        }
+
+        // Check if clinic is suspended
+        if (user.clinicId) {
+            const clinic = await Clinic.findById(user.clinicId);
+            if (clinic && !clinic.isActive) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Your clinic has been suspended. Please contact support.'
+                });
+            }
         }
 
         // Create token
