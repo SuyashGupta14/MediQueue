@@ -335,3 +335,109 @@ export const sendPatientVerificationEmail = async (email, token, patientName) =>
         return { success: false, error: error.message };
     }
 };
+
+/**
+ * Send password reset OTP email to clinic owner or staff member
+ */
+export const sendResetPasswordEmail = async (email, otp, name) => {
+    const mailOptions = {
+        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        to: email,
+        subject: 'Your MediQ Password Reset OTP',
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <div style="background: linear-gradient(135deg, #0d9488, #0891b2); padding: 30px; text-align: center;">
+                    <h1 style="color: white; margin: 0;">MediQ</h1>
+                    <p style="color: rgba(255,255,255,0.9); margin-top: 5px;">One-Time Password (OTP)</p>
+                </div>
+                
+                <div style="padding: 30px; background: #f9fafb;">
+                    <h2 style="color: #1f2937;">Hello, ${name}!</h2>
+                    <p style="color: #4b5563; font-size: 16px;">
+                        We received a request to reset your password. Use the verification code below to proceed with changing your password.
+                    </p>
+                    
+                    <div style="text-align: center; margin: 40px 0;">
+                        <span style="font-size: 36px; font-weight: bold; letter-spacing: 6px; padding: 15px 30px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 8px; color: #0d9488; display: inline-block;">
+                            ${otp}
+                        </span>
+                    </div>
+                    
+                    <p style="color: #9ca3af; font-size: 12px; margin-top: 30px; text-align: center;">
+                        This code is valid for 10 minutes. If you did not request a password reset, 
+                        please ignore this email.
+                    </p>
+                </div>
+                
+                <div style="background: #1f2937; padding: 20px; text-align: center;">
+                    <p style="color: #9ca3af; margin: 0; font-size: 12px;">
+                        © 2026 MediQ. All rights reserved.
+                    </p>
+                </div>
+            </div>
+        `
+    };
+
+    try {
+        const emailTransporter = getTransporter();
+        const info = await emailTransporter.sendMail(mailOptions);
+        console.log('✅ Reset password OTP email sent:', info.messageId);
+        return { success: true, messageId: info.messageId };
+    } catch (error) {
+        console.error('❌ Reset password OTP email error:', error.message);
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * Send password reset OTP email to a patient
+ */
+export const sendPatientResetPasswordEmail = async (email, otp, name) => {
+    const mailOptions = {
+        from: `"MediQueue" <${process.env.SMTP_USER}>`,
+        to: email,
+        subject: 'Your MediQueue Patient Password Reset OTP',
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <div style="background: linear-gradient(135deg, #0d9488, #059669); padding: 30px; text-align: center;">
+                    <h1 style="color: white; margin: 0;">MediQueue</h1>
+                    <p style="color: rgba(255,255,255,0.9); margin-top: 5px;">Patient Portal OTP</p>
+                </div>
+
+                <div style="padding: 30px; background: #f9fafb;">
+                    <h2 style="color: #1f2937;">Hello, ${name}!</h2>
+                    <p style="color: #4b5563; font-size: 16px;">
+                        We received a request to reset your patient portal password. Use the verification code below to proceed with changing your password.
+                    </p>
+
+                    <div style="text-align: center; margin: 40px 0;">
+                        <span style="font-size: 36px; font-weight: bold; letter-spacing: 6px; padding: 15px 30px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 8px; color: #0d9488; display: inline-block;">
+                            ${otp}
+                        </span>
+                    </div>
+
+                    <p style="color: #9ca3af; font-size: 12px; margin-top: 30px; text-align: center;">
+                        This code is valid for 10 minutes. If you did not request a password reset,
+                        please ignore this email.
+                    </p>
+                </div>
+
+                <div style="background: #1f2937; padding: 20px; text-align: center;">
+                    <p style="color: #9ca3af; margin: 0; font-size: 12px;">
+                        © 2026 MediQueue. All rights reserved.
+                    </p>
+                </div>
+            </div>
+        `
+    };
+
+    try {
+        const emailTransporter = getTransporter();
+        const info = await emailTransporter.sendMail(mailOptions);
+        console.log('✅ Patient reset password OTP email sent:', info.messageId);
+        return { success: true, messageId: info.messageId };
+    } catch (error) {
+        console.error('❌ Patient reset password OTP email error:', error.message);
+        return { success: false, error: error.message };
+    }
+};

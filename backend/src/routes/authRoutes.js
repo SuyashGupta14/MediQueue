@@ -5,6 +5,8 @@ import { getUserProfile } from '../controllers/auth/getUserController.js';
 import { verifyToken } from '../middlewares/auth.js';
 import { clinicSignup, verifyEmail } from '../controllers/auth/clinicSignupController.js';
 import { changePassword } from '../controllers/auth/changePasswordController.js';
+import { googleLogin } from '../controllers/auth/googleLoginController.js';
+import { forgotPassword, verifyOTP, resetPassword } from '../controllers/auth/forgotPasswordController.js';
 import { loginRateLimiter, signupRateLimiter } from '../middlewares/rateLimiter.js'
 
 const router = express.Router();
@@ -12,6 +14,10 @@ const router = express.Router();
 // Public routes
 router.post('/login', loginRateLimiter, login);
 router.get('/logout', logout);
+router.post('/google-login', googleLogin);
+router.post('/forgot-password', forgotPassword);
+router.post('/verify-otp', verifyOTP);
+router.post('/reset-password', resetPassword);
 
 // Clinic owner signup
 router.post('/clinic/signup', signupRateLimiter, clinicSignup);
