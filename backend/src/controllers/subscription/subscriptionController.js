@@ -9,14 +9,14 @@ const PLANS = {
         name: 'Free Trial',
         price: 0,
         durationDays: 14,
-        limits: { maxDoctors: 1, maxReceptionists: 1, maxTokensPerMonth: 50 }
+        limits: { maxDoctors: 1, maxReceptionists: 1, maxTokensPerMonth: 100 }
     },
     BASIC: {
         id: 'BASIC',
         name: 'Basic',
         price: 999,
         durationDays: 30,
-        limits: { maxDoctors: 3, maxReceptionists: 3, maxTokensPerMonth: 200 }
+        limits: { maxDoctors: 3, maxReceptionists: 3, maxTokensPerMonth: 1000 }
     },
     PREMIUM: {
         id: 'PREMIUM',
@@ -230,7 +230,17 @@ export const getMyClinic = async (req, res) => {
         if (!clinic) {
             return res.status(404).json({ success: false, message: 'Clinic not found' });
         }
-        res.json({ success: true, clinic });
+
+        const clinicObj = clinic.toObject();
+        if (clinicObj.usage && clinicObj.usage.lastResetDate) {
+            const now = new Date();
+            const lastReset = new Date(clinicObj.usage.lastResetDate);
+            if (now.getMonth() !== lastReset.getMonth() || now.getFullYear() !== lastReset.getFullYear()) {
+                clinicObj.usage.tokensThisMonth = 0;
+            }
+        }
+
+        res.json({ success: true, clinic: clinicObj });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }

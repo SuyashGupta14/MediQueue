@@ -194,6 +194,15 @@ export const getClinicDetailsForAdmin = async (req, res) => {
         const totalPatientsLastWeek = weeklySeries.reduce((sum, row) => sum + row.patients, 0);
         const totalPatientsLastMonth = monthlySeries.reduce((sum, row) => sum + row.patients, 0);
 
+        const now = new Date();
+        const displayUsage = { ...clinic.usage };
+        if (displayUsage && displayUsage.lastResetDate) {
+            const lastReset = new Date(displayUsage.lastResetDate);
+            if (now.getMonth() !== lastReset.getMonth() || now.getFullYear() !== lastReset.getFullYear()) {
+                displayUsage.tokensThisMonth = 0;
+            }
+        }
+
         return res.status(200).json({
             success: true,
             message: 'Clinic details fetched successfully',
@@ -206,7 +215,7 @@ export const getClinicDetailsForAdmin = async (req, res) => {
                     contact: clinic.contact,
                     address: clinic.address,
                     subscription: clinic.subscription,
-                    usage: clinic.usage,
+                    usage: displayUsage,
                     isActive: clinic.isActive,
                     isVerified: clinic.isVerified,
                     createdAt: clinic.createdAt,

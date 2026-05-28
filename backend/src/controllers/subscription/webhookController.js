@@ -29,7 +29,7 @@ const PLANS = {
     BASIC: {
         id: 'BASIC',
         durationDays: 30,
-        limits: { maxDoctors: 3, maxReceptionists: 3, maxTokensPerMonth: 200 },
+        limits: { maxDoctors: 3, maxReceptionists: 3, maxTokensPerMonth: 1000 },
     },
     PREMIUM: {
         id: 'PREMIUM',

@@ -82,6 +82,23 @@ export const getDashboardOverview = async (req, res) => {
             };
         });
 
+        const now = new Date();
+        const updatedClinics = clinics.map((c) => {
+            if (c.usage && c.usage.lastResetDate) {
+                const lastReset = new Date(c.usage.lastResetDate);
+                if (now.getMonth() !== lastReset.getMonth() || now.getFullYear() !== lastReset.getFullYear()) {
+                    return {
+                        ...c,
+                        usage: {
+                            ...c.usage,
+                            tokensThisMonth: 0
+                        }
+                    };
+                }
+            }
+            return c;
+        });
+
         res.status(200).json({
             success: true,
             message: 'Admin dashboard overview fetched successfully',
@@ -96,7 +113,7 @@ export const getDashboardOverview = async (req, res) => {
                     limit,
                     total: totalClinicsForList,
                     totalPages: Math.ceil(totalClinicsForList / limit),
-                    items: clinics
+                    items: updatedClinics
                 }
             }
         });

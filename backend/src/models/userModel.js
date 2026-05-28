@@ -15,7 +15,7 @@ const userSchema = new mongoose.Schema({
     },
     password: {
         type: String,
-        required: [true, 'Please provide a password'],
+        required: [function() { return this.authProvider === 'local'; }, 'Please provide a password'],
         minlength: 6
     },
 
@@ -78,8 +78,34 @@ const userSchema = new mongoose.Schema({
     },
     forgotPasswordToken: String,
     forgotPasswordTokenExpiry: Date,
+    forgotPasswordSecret: Buffer,
+    forgotPasswordSecretExpiry: Date,
+    isOTPVerified: {
+        type: Boolean,
+        default: false
+    },
+    otpAttempts: {
+        type: Number,
+        default: 0
+    },
+    otpLockoutUntil: Date,
+    otpRequestCount: {
+        type: Number,
+        default: 0
+    },
+    otpRequestLastAt: Date,
     verifyToken: String,
     verifyTokenExpiry: Date,
+    googleId: {
+        type: String,
+        unique: true,
+        sparse: true
+    },
+    authProvider: {
+        type: String,
+        enum: ['local', 'google'],
+        default: 'local'
+    },
     // Consultation metrics (for doctors)
     averageConsultationMinutes: {
         type: Number,

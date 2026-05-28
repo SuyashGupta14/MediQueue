@@ -19,11 +19,11 @@ const plans = [
         features: [
             '1 Doctor',
             '1 Receptionist',
-            '50 tokens/day',
+            '100 tokens/month',
             'Email support',
             'Basic analytics'
         ],
-        limits: { doctors: 1, receptionists: 1, tokensPerDay: 50 }
+        limits: { doctors: 1, receptionists: 1, tokensPerMonth: 100 }
     },
     {
         id: 'BASIC',
@@ -37,12 +37,12 @@ const plans = [
         features: [
             '3 Doctors',
             '3 Receptionists',
-            '200 tokens/day',
+            '1,000 tokens/month',
             'Priority support',
             'Advanced analytics',
             'SMS notifications'
         ],
-        limits: { doctors: 3, receptionists: 3, tokensPerDay: 200 }
+        limits: { doctors: 3, receptionists: 3, tokensPerMonth: 1000 }
     },
     {
         id: 'PREMIUM',
@@ -62,7 +62,7 @@ const plans = [
             'API access',
             'White-label option'
         ],
-        limits: { doctors: -1, receptionists: -1, tokensPerDay: -1 }
+        limits: { doctors: -1, receptionists: -1, tokensPerMonth: -1 }
     }
 ];
 

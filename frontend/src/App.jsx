@@ -21,6 +21,8 @@ import ClinicDetailsPage from './pages/dashboard/Clinicdetailspage';
 import { TransactionsPage } from './pages/dashboard/TransactionsPage';
 import { TokenRecordsPage } from './pages/dashboard/TokenRecordsPage';
 import { ClinicSettingsPage } from './pages/dashboard/ClinicSettingsPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 
 
 function App() {
@@ -31,6 +33,8 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup/clinic" element={<ClinicSignupPage />} />
       <Route path="/verify/:token" element={<VerifyEmailPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       {/* Protected Routes */}
       <Route

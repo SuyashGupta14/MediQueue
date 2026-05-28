@@ -7,6 +7,7 @@ import { authService } from '../../services/authService';
 import { Button } from '../../components/common/Button';
 import { ROUTES } from '../../utils/constants';
 import { useAuth } from '../../contexts/AuthContext';
+import { GoogleLogin } from '@react-oauth/google';
 
 export const LoginPage = () => {
   const navigate = useNavigate();
@@ -19,6 +20,7 @@ export const LoginPage = () => {
   useEffect(() => {
     if (isAuthenticated && user) {
       const dashboardRoutes = {
+        CLINIC_OWNER: ROUTES.CLINIC_OWNER_DASHBOARD,
         DOCTOR: ROUTES.DOCTOR_DASHBOARD,
         PATIENT: ROUTES.PATIENT_DASHBOARD,
         RECEPTIONIST: ROUTES.RECEPTIONIST_DASHBOARD,
@@ -33,6 +35,22 @@ export const LoginPage = () => {
     setError('');
   };
 
+  const handleLoginSuccess = (userData) => {
+    // Update auth context with user data (cookie is already set by backend)
+    setAuthUser(userData);
+
+    // Navigate to appropriate dashboard
+    const dashboardRoutes = {
+      CLINIC_OWNER: ROUTES.CLINIC_OWNER_DASHBOARD,
+      DOCTOR: ROUTES.DOCTOR_DASHBOARD,
+      PATIENT: ROUTES.PATIENT_DASHBOARD,
+      RECEPTIONIST: ROUTES.RECEPTIONIST_DASHBOARD,
+      ADMIN: ROUTES.ADMIN_DASHBOARD,
+    };
+
+    navigate(dashboardRoutes[userData.role] || ROUTES.HOME);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -41,7 +59,6 @@ export const LoginPage = () => {
     try {
       const response = await authService.login(formData);
 
-      // Debug: log the response to see what we're getting
       console.log('Login response:', response);
 
       if (!response || !response.success) {
@@ -52,20 +69,7 @@ export const LoginPage = () => {
         throw new Error('User data not received');
       }
 
-      // Update auth context with user data (cookie is already set by backend)
-      setAuthUser(response.user);
-
-      // Navigate to appropriate dashboard
-      const dashboardRoutes = {
-        CLINIC_OWNER: ROUTES.CLINIC_OWNER_DASHBOARD,
-        DOCTOR: ROUTES.DOCTOR_DASHBOARD,
-        PATIENT: ROUTES.PATIENT_DASHBOARD,
-        RECEPTIONIST: ROUTES.RECEPTIONIST_DASHBOARD,
-        ADMIN: ROUTES.ADMIN_DASHBOARD,
-      };
-
-      // Navigate to appropriate dashboard
-      navigate(dashboardRoutes[response.user.role] || ROUTES.HOME);
+      handleLoginSuccess(response.user);
     } catch (err) {
       console.error('Login error:', err);
       setError(err.response?.data?.message || err.message || 'Login failed');
@@ -74,6 +78,22 @@ export const LoginPage = () => {
     }
   };
 
+  const handleGoogleSuccess = async (credentialResponse) => {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await authService.googleLogin(credentialResponse.credential);
+      if (!response || !response.success) {
+        throw new Error(response?.message || 'Google Sign-In failed');
+      }
+      handleLoginSuccess(response.user);
+    } catch (err) {
+      console.error('Google login error:', err);
+      setError(err.response?.data?.message || err.message || 'Google Sign-In failed');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-linear-to-br from-teal-50 to-blue-50 flex items-center justify-center px-4">
@@ -94,7 +114,7 @@ export const LoginPage = () => {
 
         <div className="bg-white rounded-xl shadow-lg p-8">
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4">
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 text-sm">
               {error}
             </div>
           )}
@@ -119,9 +139,14 @@ export const LoginPage = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Password
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm font-medium text-gray-700">
+                  Password
+                </label>
+                <Link to="/forgot-password" className="text-xs font-semibold text-teal-600 hover:text-teal-700 transition-colors">
+                  Forgot Password?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                 <input
@@ -145,6 +170,27 @@ export const LoginPage = () => {
               {loading ? 'Signing in...' : 'Sign In'}
             </Button>
           </form>
+
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-gray-200"></div>
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-white px-3 text-gray-500 font-medium">Or sign in with</span>
+            </div>
+          </div>
+
+          <div className="flex justify-center w-full">
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => setError('Google Sign-In failed')}
+              theme="outline"
+              size="large"
+              shape="pill"
+              text="signin_with"
+              width="320"
+            />
+          </div>
 
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
