@@ -21,6 +21,7 @@ import patientAuthRoutes from './routes/patientAuthRoutes.js';
 import clinicDiscoveryRoutes from './routes/clinicDiscoveryRoutes.js';
 import reviewRoutes from './routes/reviewRoutes.js';
 import appointmentRequestRoutes from './routes/appointmentRequestRoutes.js';
+import uploadRoutes from './routes/uploadRoutes.js';
 
 dotenv.config();
 
@@ -77,6 +78,7 @@ app.use('/api/patient-auth', patientAuthRoutes);
 app.use('/api/discover', clinicDiscoveryRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/appointments', appointmentRequestRoutes);
+app.use('/api/uploads', uploadRoutes);
 
 app.get('/', (req, res) => {
     res.json({ message: 'MediQueue API is running!' });
