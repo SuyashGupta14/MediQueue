@@ -21,6 +21,7 @@ import ClinicDetailsPage from './pages/dashboard/Clinicdetailspage';
 import { TransactionsPage } from './pages/dashboard/TransactionsPage';
 import { TokenRecordsPage } from './pages/dashboard/TokenRecordsPage';
 import { ClinicSettingsPage } from './pages/dashboard/ClinicSettingsPage';
+import { ClinicOwnerAnalyticsPage } from './pages/dashboard/ClinicOwnerAnalyticsPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 
@@ -51,6 +52,15 @@ function App() {
         element={
           <ProtectedRoute allowedRoles={[ROLES.CLINIC_OWNER]}>
             <ClinicOwnerDashboardPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/clinic-owner/analytics"
+        element={
+          <ProtectedRoute allowedRoles={[ROLES.CLINIC_OWNER]}>
+            <ClinicOwnerAnalyticsPage />
           </ProtectedRoute>
         }
       />

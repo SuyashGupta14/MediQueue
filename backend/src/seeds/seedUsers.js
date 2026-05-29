@@ -41,9 +41,9 @@ const seedDatabase = async () => {
         console.log('🏥 Creating Clinic Owner (Dr. Smith)...');
 
         // First create the clinic owner user
-        const drSmith = await User.create({
+        const drSmit = await User.create({
             username: 'Dr. Smith',
-            email: 'dr.smith@mediqueue.com',
+            email: 'dr.smit@mediqueue.com',
             password: await bcryptjs.hash('doctor123', 10),
             role: ROLES.DOCTOR,
             clinicId: null, // Will update after clinic is created
@@ -59,7 +59,7 @@ const seedDatabase = async () => {
         const cityClinic = await Clinic.create({
             name: 'City Clinic',
             slug: 'city-clinic',
-            owner: drSmith._id,
+            owner: drSmit._id,
             contact: {
                 phone: '+91 98267 28392',
                 email: 'contact@cityclinic.com'
@@ -185,7 +185,7 @@ const seedDatabase = async () => {
         console.log('   Role: Can manage entire platform\n');
 
         console.log('🏥 CLINIC OWNER (City Clinic):');
-        console.log('   Email: dr.smith@mediqueue.com');
+        console.log('   Email: dr.smit@mediqueue.com');
         console.log('   Password: doctor123');
         console.log('   Role: Owns clinic, can add doctors/receptionists\n');
 

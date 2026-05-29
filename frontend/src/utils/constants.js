@@ -24,6 +24,7 @@ export const ROUTES = {
   PROFILE: '/profile',
   PRICING: '/pricing',
   CLINIC_OWNER_DASHBOARD: '/clinic-owner/dashboard',
+  CLINIC_OWNER_ANALYTICS: '/clinic-owner/analytics',
   CLINIC_OWNER_TRANSACTIONS: '/clinic-owner/transactions',
   CLINIC_OWNER_SETTINGS: '/clinic-owner/settings',
   CLINIC_OWNER_RECORDS: '/clinic-owner/records',

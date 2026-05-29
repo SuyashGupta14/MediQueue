@@ -14,11 +14,12 @@
 
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FileText, CreditCard, Settings } from 'lucide-react';
+import { LayoutDashboard, BarChart3, FileText, CreditCard, Settings } from 'lucide-react';
 import { ROUTES } from '../../utils/constants';
 
 const tabs = [
     { label: 'Dashboard', path: ROUTES.CLINIC_OWNER_DASHBOARD, icon: LayoutDashboard },
+    { label: 'Analytics', path: ROUTES.CLINIC_OWNER_ANALYTICS, icon: BarChart3 },
     { label: 'Token Records', path: ROUTES.CLINIC_OWNER_RECORDS, icon: FileText },
     { label: 'Transactions', path: ROUTES.CLINIC_OWNER_TRANSACTIONS, icon: CreditCard },
     { label: 'Settings', path: ROUTES.CLINIC_OWNER_SETTINGS, icon: Settings },
