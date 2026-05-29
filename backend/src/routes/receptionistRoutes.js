@@ -6,6 +6,12 @@ import { createToken } from '../controllers/tokens/createTokenController.js';
 import { cancelToken } from '../controllers/tokens/cancelTokenController.js';
 import { getReceptionistQueue } from '../controllers/queue/receptionistQueueController.js';
 import { getUsersByRole } from '../controllers/users/getUsersByRoleController.js';
+import {
+    getClinicRequests,
+    approveRequest,
+    rejectRequest,
+    createTokenFromRequest
+} from '../controllers/discovery/appointmentRequestController.js';
 import { checkTokenLimits } from '../middlewares/checkSubscriptionLimits.js';
 
 const router = express.Router();
@@ -40,5 +46,11 @@ router.post('/tokens', checkTokenLimits, createToken);
 
 // Cancel token: Receptionist can cancel any WAITING token
 router.patch('/tokens/:tokenId/cancel', cancelToken);
+
+// ─── Phase 2: Appointment Requests ──────────────────────────────────────────
+router.get('/appointment-requests', getClinicRequests);
+router.patch('/appointment-requests/:id/approve', approveRequest);
+router.patch('/appointment-requests/:id/reject', rejectRequest);
+router.patch('/appointment-requests/:id/create-token', createTokenFromRequest);
 
 export default router;

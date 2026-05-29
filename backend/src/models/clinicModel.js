@@ -121,10 +121,13 @@ const clinicSchema = new mongoose.Schema({
     }],
 
     // Clinic photos stored in S3 — each entry has a public URL + S3 key for deletion
-    images: [{
-        url: { type: String, required: true },   // CloudFront/S3 public URL
-        key: { type: String, required: true }    // S3 object key (e.g. clinics/abc/img.jpg)
-    }],
+    images: {
+        type: [{
+            url: { type: String, required: true },   // CloudFront/S3 public URL
+            key: { type: String, required: true }    // S3 object key (e.g. clinics/abc/img.jpg)
+        }],
+        validate: [arr => arr.length <= 3, 'Maximum 3 images allowed']
+    },
 
     // Controls whether clinic appears in patient portal search
     // Default true — every clinic is listed unless they opt out
