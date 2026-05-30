@@ -62,7 +62,7 @@ export const getDoctorQueueToday = async (req, res) => {
       },
     })
       .populate("patientId", "username email")
-      .sort({ isEmergency: -1, createdAt: 1 });
+      .sort({ sortOrder: 1, isEmergency: -1, createdAt: 1 });
 
     // Separate tokens by status
     const inProgressToken = tokens.find(

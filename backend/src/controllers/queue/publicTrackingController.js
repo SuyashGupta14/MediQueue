@@ -40,21 +40,16 @@ export const trackToken = async (req, res) => {
         let estimatedWaitMinutes = null;
 
         if (token.status === TOKEN_STATUS.WAITING) {
-            const isEmergency = token.isEmergency === true;
-            // Count all WAITING tokens in front of this one (by emergency status and creation date)
-            const positionCount = await Token.countDocuments({
+            // Support queue shuffling: fetch all waiting tokens sorted by sortOrder then tokenNumber
+            const waitingTokens = await Token.find({
                 doctorId: token.doctorId._id,
                 tokenDate: token.tokenDate,
-                status: TOKEN_STATUS.WAITING,
-                $or: isEmergency
-                  ? [{ isEmergency: true, createdAt: { $lt: token.createdAt } }]
-                  : [
-                      { isEmergency: true },
-                      { isEmergency: { $ne: true }, createdAt: { $lt: token.createdAt } }
-                    ]
-            });
-
-            queuePosition = positionCount + 1;
+                status: TOKEN_STATUS.WAITING
+            }).sort({ sortOrder: 1, isEmergency: -1, createdAt: 1 }).select('_id');
+            
+            const positionIndex = waitingTokens.findIndex(t => t._id.toString() === token._id.toString());
+            queuePosition = positionIndex !== -1 ? positionIndex + 1 : null;
+            const positionCount = positionIndex !== -1 ? positionIndex : 0;
 
             // Estimate wait time (position * average consultation time)
             const doctor = await User.findById(token.doctorId._id);

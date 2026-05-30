@@ -52,24 +52,18 @@ export const getPatientMyToken = async (req, res) => {
     let queuePosition = null;
 
     if (activeToken.status === TOKEN_STATUS.WAITING) {
-      const isEmergency = activeToken.isEmergency === true;
-      // Count all WAITING tokens in front of this one (by emergency status and creation date)
-      const positionCount = await Token.countDocuments({
+      // Support queue shuffling: fetch all waiting tokens sorted by sortOrder then tokenNumber
+      const waitingTokens = await Token.find({
         doctorId: activeToken.doctorId._id,
         tokenDate: {
           $gte: tokenDateStart,
           $lt: tokenDateEnd,
         },
-        status: TOKEN_STATUS.WAITING,
-        $or: isEmergency
-          ? [{ isEmergency: true, createdAt: { $lt: activeToken.createdAt } }]
-          : [
-              { isEmergency: true },
-              { isEmergency: { $ne: true }, createdAt: { $lt: activeToken.createdAt } }
-            ]
-      });
+        status: TOKEN_STATUS.WAITING
+      }).sort({ sortOrder: 1, isEmergency: -1, createdAt: 1 }).select('_id');
 
-      queuePosition = positionCount + 1; // +1 because position starts from 1
+      const positionIndex = waitingTokens.findIndex(t => t._id.toString() === activeToken._id.toString());
+      queuePosition = positionIndex !== -1 ? positionIndex + 1 : null;
     }
 
     // Format response
