@@ -441,3 +441,135 @@ export const sendPatientResetPasswordEmail = async (email, otp, name) => {
         return { success: false, error: error.message };
     }
 };
+
+/**
+ * Send email when subscription has expired
+ */
+export const sendSubscriptionExpiredEmail = async (email, ownerName, clinicName) => {
+    const pricingUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/pricing`;
+
+    const mailOptions = {
+        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        to: email,
+        subject: `⚠️ Your MediQ Subscription for ${clinicName} has Expired`,
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <div style="background: linear-gradient(135deg, #ef4444, #b91c1c); padding: 30px; text-align: center;">
+                    <h1 style="color: white; margin: 0;">Subscription Expired</h1>
+                    <p style="color: rgba(255,255,255,0.9); margin-top: 5px;">Action Required for ${clinicName}</p>
+                </div>
+                
+                <div style="padding: 30px; background: #f9fafb;">
+                    <h2 style="color: #1f2937;">Hello, ${ownerName},</h2>
+                    <p style="color: #4b5563; font-size: 16px;">
+                        This is to inform you that your subscription for <strong>${clinicName}</strong> has expired. 
+                    </p>
+                    <p style="color: #4b5563; font-size: 16px;">
+                        Due to the expiration, your clinic's capacity to generate queue tokens, manage patient discovery online bookings, or add/manage team members has been restricted.
+                    </p>
+                    
+                    <div style="background: #fee2e2; border: 1px solid #fca5a5; border-radius: 8px; padding: 15px; margin: 20px 0; color: #991b1b; font-size: 14px;">
+                        <strong>Note:</strong> All existing data, including your logs, staff members, and settings are safe. However, you must renew your plan to resume normal queue operations.
+                    </div>
+
+                    <div style="text-align: center; margin: 30px 0;">
+                        <a href="${pricingUrl}" 
+                           style="background: #dc2626; color: white; padding: 14px 30px; 
+                                  text-decoration: none; border-radius: 8px; font-weight: bold;
+                                  display: inline-block;">
+                            Renew Subscription Now
+                        </a>
+                    </div>
+                    
+                    <p style="color: #6b7280; font-size: 14px;">
+                        Or copy this link to your browser: <br>
+                        <a href="${pricingUrl}" style="color: #ef4444;">${pricingUrl}</a>
+                    </p>
+                </div>
+                
+                <div style="background: #1f2937; padding: 20px; text-align: center;">
+                    <p style="color: #9ca3af; margin: 0; font-size: 12px;">
+                        © 2026 MediQ. All rights reserved.
+                    </p>
+                </div>
+            </div>
+        `
+    };
+
+    try {
+        const emailTransporter = getTransporter();
+        const info = await emailTransporter.sendMail(mailOptions);
+        console.log('✅ Subscription expired email sent:', info.messageId);
+        return { success: true, messageId: info.messageId };
+    } catch (error) {
+        console.error('❌ Subscription expired email error:', error.message);
+        return { success: false, error: error.message };
+    }
+};
+
+/**
+ * Send email when subscription is expiring soon (e.g. 3 days or 1 day warning)
+ */
+export const sendSubscriptionExpiringSoonEmail = async (email, ownerName, clinicName, daysRemaining, expiryDate) => {
+    const pricingUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/pricing`;
+    const formattedExpiryDate = new Date(expiryDate).toLocaleDateString(undefined, {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+    });
+
+    const mailOptions = {
+        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        to: email,
+        subject: `⚠️ Notice: Your MediQ Subscription expires in ${daysRemaining} day${daysRemaining === 1 ? '' : 's'}`,
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <div style="background: linear-gradient(135deg, #f97316, #ea580c); padding: 30px; text-align: center;">
+                    <h1 style="color: white; margin: 0;">Subscription Expiring Soon</h1>
+                    <p style="color: rgba(255,255,255,0.9); margin-top: 5px;">Renewal Notice for ${clinicName}</p>
+                </div>
+                
+                <div style="padding: 30px; background: #f9fafb;">
+                    <h2 style="color: #1f2937;">Hello, ${ownerName},</h2>
+                    <p style="color: #4b5563; font-size: 16px;">
+                        This is a friendly reminder that your subscription for <strong>${clinicName}</strong> is expiring in <strong>${daysRemaining} day${daysRemaining === 1 ? '' : 's'}</strong> on <strong>${formattedExpiryDate}</strong>.
+                    </p>
+                    <p style="color: #4b5563; font-size: 16px;">
+                        To prevent any disruption in patient token operations or staff dashboard access, please renew your subscription before the expiry date.
+                    </p>
+
+                    <div style="text-align: center; margin: 30px 0;">
+                        <a href="${pricingUrl}" 
+                           style="background: #ea580c; color: white; padding: 14px 30px; 
+                                  text-decoration: none; border-radius: 8px; font-weight: bold;
+                                  display: inline-block;">
+                            Renew Subscription
+                        </a>
+                    </div>
+                    
+                    <p style="color: #6b7280; font-size: 14px;">
+                        Or copy this link to your browser: <br>
+                        <a href="${pricingUrl}" style="color: #ea580c;">${pricingUrl}</a>
+                    </p>
+                </div>
+                
+                <div style="background: #1f2937; padding: 20px; text-align: center;">
+                    <p style="color: #9ca3af; margin: 0; font-size: 12px;">
+                        © 2026 MediQ. All rights reserved.
+                    </p>
+                </div>
+            </div>
+        `
+    };
+
+    try {
+        const emailTransporter = getTransporter();
+        const info = await emailTransporter.sendMail(mailOptions);
+        console.log(`✅ Subscription expiring soon (${daysRemaining} days) email sent:`, info.messageId);
+        return { success: true, messageId: info.messageId };
+    } catch (error) {
+        console.error(`❌ Subscription expiring soon (${daysRemaining} days) email error:`, error.message);
+        return { success: false, error: error.message };
+    }
+};

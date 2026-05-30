@@ -15,6 +15,7 @@ import teamRoutes from './routes/teamRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
 import webhookRoutes from './routes/webhookRoutes.js';
 import { startTokenCleanupJob } from './jobs/tokenCleanupJob.js';
+import { startSubscriptionExpiryJob } from './jobs/subscriptionExpiryJob.js';
 // Phase 2 — Patient Discovery Platform
 import patientAuthRoutes from './routes/patientAuthRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
@@ -27,6 +28,7 @@ const PORT = process.env.PORT || 5000;
 
 connectDB();
 startTokenCleanupJob();
+startSubscriptionExpiryJob();
 
 const io = initializeSocket(httpServer);
 
