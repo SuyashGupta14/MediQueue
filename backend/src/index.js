@@ -16,9 +16,14 @@ import publicRoutes from './routes/publicRoutes.js';
 import webhookRoutes from './routes/webhookRoutes.js';
 import { startTokenCleanupJob } from './jobs/tokenCleanupJob.js';
 import { startSubscriptionExpiryJob } from './jobs/subscriptionExpiryJob.js';
+import { startAppointmentExpiryJob } from './jobs/appointmentExpiryJob.js';
 // Phase 2 — Patient Discovery Platform
 import patientAuthRoutes from './routes/patientAuthRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
+import clinicDiscoveryRoutes from './routes/clinicDiscoveryRoutes.js';
+import reviewRoutes from './routes/reviewRoutes.js';
+import appointmentRequestRoutes from './routes/appointmentRequestRoutes.js';
+import uploadRoutes from './routes/uploadRoutes.js';
 
 dotenv.config();
 
@@ -29,6 +34,7 @@ const PORT = process.env.PORT || 5000;
 connectDB();
 startTokenCleanupJob();
 startSubscriptionExpiryJob();
+startAppointmentExpiryJob();
 
 const io = initializeSocket(httpServer);
 
@@ -72,7 +78,10 @@ app.use('/api/team', teamRoutes);
 app.use('/api/track', publicRoutes);
 // Phase 2 — Patient Discovery Platform
 app.use('/api/patient-auth', patientAuthRoutes);
-app.use('/api/analytics', analyticsRoutes);
+app.use('/api/discover', clinicDiscoveryRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.use('/api/appointments', appointmentRequestRoutes);
+app.use('/api/uploads', uploadRoutes);
 
 app.get('/', (req, res) => {
     res.json({ message: 'MediQueue API is running!' });

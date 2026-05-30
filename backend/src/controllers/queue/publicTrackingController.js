@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
 import User from "../../models/userModel.js";
 import Clinic from "../../models/clinicModel.js";
+import Review from "../../models/reviewModel.js";
 import { broadcastTrackingUpdate } from "../../services/socket/socketService.js";
 
 /**
@@ -78,6 +79,10 @@ export const trackToken = async (req, res) => {
         // Count total waiting ahead
         const waitingAhead = queuePosition ? queuePosition - 1 : 0;
 
+        // Phase 2D: Check if a review exists for this token
+        const existingReview = await Review.findOne({ tokenId: token._id })
+            .select('rating reviewText createdAt');
+
         const responseData = {
             success: true,
             message: "Token found",
@@ -102,6 +107,16 @@ export const trackToken = async (req, res) => {
                 },
                 clinic: {
                     name: token.clinicId?.name || "Clinic",
+                },
+                // Phase 2D: Review status for the tracking page
+                review: {
+                    canReview: token.status === TOKEN_STATUS.COMPLETED && !existingReview,
+                    hasReviewed: !!existingReview,
+                    existingReview: existingReview ? {
+                        rating:     existingReview.rating,
+                        reviewText: existingReview.reviewText,
+                        createdAt:  existingReview.createdAt
+                    } : null
                 },
             },
         };
