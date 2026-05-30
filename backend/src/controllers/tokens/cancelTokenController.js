@@ -3,6 +3,7 @@ import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
 import User from "../../models/userModel.js";
 import { ROLES } from "../../utils/roles.js";
 import { recalculateExpectedTimesForWaitingTokens } from "../../utils/queueTimeCalculator.js";
+import { updateDoctorQueueCache, clearActiveTokenCache } from "../../services/cache/queueCacheService.js";
 import {
   broadcastTokenCancelled,
   broadcastMetricsUpdate,
@@ -177,6 +178,14 @@ export const cancelToken = async (req, res) => {
 
     // Commit the transaction
     await session.commitTransaction();
+
+    // Update active queue cache and clear patient mapping asynchronously
+    updateDoctorQueueCache(tokenDetails.doctorId, tokenDetails.tokenDate).catch(err => {
+      console.error("[Redis Cache] Failed to update queue cache on token cancellation:", err);
+    });
+    clearActiveTokenCache(tokenDetails.patientId, token.trackingSlug).catch(err => {
+      console.error("[Redis Cache] Failed to clear token cache on token cancellation:", err);
+    });
 
     // Socket.io broadcast should never fail the request
     try {

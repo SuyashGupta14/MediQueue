@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import { getIO, notifyPatient, broadcastTokenCreated, broadcastMetricsUpdate } from '../../services/socket/socketService.js';
 import { sendTrackingLinkEmail } from '../../services/email/emailService.js';
 import { recalculateExpectedTimesForWaitingTokens } from '../../utils/queueTimeCalculator.js';
+import { updateDoctorQueueCache } from '../../services/cache/queueCacheService.js';
 
 // Valid statuses for query filtering
 const VALID_STATUSES = Object.values(APPOINTMENT_STATUS);
@@ -404,6 +405,11 @@ export const createTokenFromRequest = async (req, res) => {
         );
 
         await session.commitTransaction();
+
+        // Update active queue cache in Redis asynchronously
+        updateDoctorQueueCache(targetDoctorId, tokenDate).catch(err => {
+            console.error('[Redis Cache] Failed to update queue cache on online booking conversion:', err);
+        });
 
         // Broadcasts
         try {

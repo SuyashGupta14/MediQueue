@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
 import User from "../../models/userModel.js";
 import { broadcastConsultationStarted, broadcastTrackingUpdate } from "../../services/socket/socketService.js";
+import { updateDoctorQueueCache } from "../../services/cache/queueCacheService.js";
 
 /**
  * Start Consultation Flow:
@@ -123,6 +124,11 @@ export const startConsultation = async (req, res) => {
 
     // Commit the transaction
     await session.commitTransaction();
+
+    // Update active queue cache in Redis asynchronously
+    updateDoctorQueueCache(doctorId, startedToken.tokenDate).catch(err => {
+      console.error("[Redis Cache] Failed to update queue cache on consultation start:", err);
+    });
 
     // Socket.io broadcast should never fail the request
     try {

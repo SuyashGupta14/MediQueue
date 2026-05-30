@@ -4,6 +4,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import { connectDB } from './config/dbConfig.js';
+import { connectRedis } from './config/redisConfig.js';
 import { initializeSocket } from './services/socket/socketService.js';
 import authRoutes from './routes/authRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
@@ -32,6 +33,7 @@ const httpServer = createServer(app);
 const PORT = process.env.PORT || 5000;
 
 connectDB();
+connectRedis();
 startTokenCleanupJob();
 startSubscriptionExpiryJob();
 startAppointmentExpiryJob();

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
 import User from "../../models/userModel.js";
+import { updateDoctorQueueCache, clearActiveTokenCache } from "../../services/cache/queueCacheService.js";
 import {
   broadcastConsultationEnded,
   broadcastMetricsUpdate,
@@ -173,6 +174,14 @@ export const endConsultation = async (req, res) => {
 
     // Commit the transaction
     await session.commitTransaction();
+
+    // Update active queue cache and clear patient active token mapping asynchronously
+    updateDoctorQueueCache(doctorId, currentToken.tokenDate).catch(err => {
+      console.error("[Redis Cache] Failed to update queue cache on consultation end:", err);
+    });
+    clearActiveTokenCache(completedToken.patientId, completedToken.trackingSlug).catch(err => {
+      console.error("[Redis Cache] Failed to clear token cache on consultation end:", err);
+    });
 
     // Socket.io broadcast should never fail the request
     try {

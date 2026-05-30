@@ -10,6 +10,7 @@ import {
   broadcastMetricsUpdate,
 } from "../../services/socket/socketService.js";
 import { recalculateExpectedTimesForWaitingTokens } from "../../utils/queueTimeCalculator.js";
+import { updateDoctorQueueCache } from "../../services/cache/queueCacheService.js";
 
 /**
  * Create Token Flow (Walk-in Patient Support):
@@ -135,6 +136,11 @@ export const createToken = async (req, res) => {
 
     // Commit the transaction
     await session.commitTransaction();
+
+    // Update active queue cache in Redis asynchronously
+    updateDoctorQueueCache(doctorId, tokenDate).catch(err => {
+      console.error("[Redis Cache] Failed to update queue cache on token creation:", err);
+    });
 
     // Socket.io broadcast should never fail the request
     try {
