@@ -98,6 +98,22 @@ export const checkTokenLimits = async (req, res, next) => {
             });
         }
 
+        // Check if subscription is active
+        if (clinic.subscription.status !== 'ACTIVE') {
+            return res.status(403).json({
+                success: false,
+                message: 'Your subscription is not active. Please activate a plan first.'
+            });
+        }
+
+        // Check subscription expiry
+        if (new Date() > new Date(clinic.subscription.expiryDate)) {
+            return res.status(403).json({
+                success: false,
+                message: 'Your subscription has expired. Please renew to continue.'
+            });
+        }
+
         const limits = clinic.subscription.limits;
         const usage = clinic.usage;
 
