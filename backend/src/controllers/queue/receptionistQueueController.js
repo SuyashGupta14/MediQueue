@@ -101,7 +101,7 @@ export const getReceptionistQueue = async (req, res) => {
       },
     })
       .populate("patientId", "username email")
-      .sort({ isEmergency: -1, createdAt: 1 });
+      .sort({ sortOrder: 1, isEmergency: -1, createdAt: 1 });
 
     // Group tokens by status
     const inProgressToken = tokens.find(

@@ -14,6 +14,11 @@ import {
 } from '../controllers/discovery/appointmentRequestController.js';
 import { checkTokenLimits } from '../middlewares/checkSubscriptionLimits.js';
 
+import {
+    reorderQueue,
+    resetQueueOrder
+} from '../controllers/queue/queueShuffleController.js';
+
 const router = express.Router();
 
 // All receptionist routes require authentication and RECEPTIONIST role
@@ -39,6 +44,8 @@ router.get('/users', getUsersByRole);
 // Queue View Routes (Read-only)
 // Get full queue for a specific doctor and date: grouped by status
 router.get('/queue', getReceptionistQueue);
+router.patch('/queue/reorder', reorderQueue);
+router.patch('/queue/reset-order', resetQueueOrder);
 
 // Token Management Routes
 // Create token: Add patient to doctor's queue

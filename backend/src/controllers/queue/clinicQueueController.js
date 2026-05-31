@@ -167,7 +167,7 @@ export const getClinicTokenRecords = async (req, res) => {
         const tokens = await Token.find(query)
             .populate('doctorId', 'username specialty')   // get doctor name + specialty
             .populate('patientId', 'username email')      // get registered patient details
-            .sort({ tokenNumber: 1 });                    // sort by token number within each doctor
+            .sort({ sortOrder: 1, isEmergency: -1, tokenNumber: 1 });  // sort by explicit order, emergency first, fallback to token number
 
         // Group tokens by doctor
         // Result shape: { doctorId: { doctorName, specialty, tokens: [] } }
