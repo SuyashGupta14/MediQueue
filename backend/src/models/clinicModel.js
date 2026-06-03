@@ -70,6 +70,9 @@ const clinicSchema = new mongoose.Schema({
         startDate: Date,
         expiryDate: Date,
 
+        notifiedThreeDays: { type: Boolean, default: false },
+        notifiedOneDay: { type: Boolean, default: false },
+
         // Limits based on tier
         limits: {
             maxDoctors: { type: Number, default: 1 },

@@ -4,6 +4,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import { connectDB } from './config/dbConfig.js';
+import { connectRedis } from './config/redisConfig.js';
 import { initializeSocket } from './services/socket/socketService.js';
 import authRoutes from './routes/authRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
@@ -15,6 +16,7 @@ import teamRoutes from './routes/teamRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
 import webhookRoutes from './routes/webhookRoutes.js';
 import { startTokenCleanupJob } from './jobs/tokenCleanupJob.js';
+import { startSubscriptionExpiryJob } from './jobs/subscriptionExpiryJob.js';
 import { startAppointmentExpiryJob } from './jobs/appointmentExpiryJob.js';
 // Phase 2 — Patient Discovery Platform
 import patientAuthRoutes from './routes/patientAuthRoutes.js';
@@ -31,7 +33,9 @@ const httpServer = createServer(app);
 const PORT = process.env.PORT || 5000;
 
 connectDB();
+connectRedis();
 startTokenCleanupJob();
+startSubscriptionExpiryJob();
 startAppointmentExpiryJob();
 
 const io = initializeSocket(httpServer);

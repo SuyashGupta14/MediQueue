@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
+import { getPatientTokenDataFromCache } from "../../services/cache/queueCacheService.js";
 
 /**
  * Patient Token View:
@@ -11,6 +12,16 @@ import Token, { TOKEN_STATUS } from "../../models/tokenModel.js";
 export const getPatientMyToken = async (req, res) => {
   try {
     const patientId = req.user.id; // From JWT token set by auth middleware
+
+    // Try to serve from Redis cache first
+    try {
+        const cachedData = await getPatientTokenDataFromCache(patientId);
+        if (cachedData) {
+            return res.status(200).json(cachedData);
+        }
+    } catch (cacheError) {
+        console.error('Redis read error in getPatientMyToken, falling back to MongoDB:', cacheError);
+    }
 
     // Normalize today's date to start of day
     const today = new Date();

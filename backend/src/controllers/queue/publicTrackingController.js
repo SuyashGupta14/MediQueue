@@ -4,6 +4,7 @@ import User from "../../models/userModel.js";
 import Clinic from "../../models/clinicModel.js";
 import Review from "../../models/reviewModel.js";
 import { broadcastTrackingUpdate } from "../../services/socket/socketService.js";
+import { getTrackingDataBySlug } from "../../services/cache/queueCacheService.js";
 
 /**
  * Public Token Tracking (No Auth Required):
@@ -21,6 +22,22 @@ export const trackToken = async (req, res) => {
                 success: false,
                 message: "Invalid tracking link",
             });
+        }
+
+        // Try to serve from Redis cache first
+        try {
+            const cachedData = await getTrackingDataBySlug(slug);
+            if (cachedData) {
+                // Socket.io broadcast should never fail the request
+                try {
+                    broadcastTrackingUpdate(slug, cachedData.data);
+                } catch (socketError) {
+                    console.error('Socket tracking broadcast error:', socketError);
+                }
+                return res.status(200).json(cachedData);
+            }
+        } catch (cacheError) {
+            console.error('Redis read error in trackToken, falling back to MongoDB:', cacheError);
         }
 
         // Find token by tracking slug
