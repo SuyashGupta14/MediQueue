@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RefreshCw, Plus, User, Key, ChevronLeft, ChevronRight } from 'lucide-react';
+import { RefreshCw, Plus, User, Key, ChevronLeft, ChevronRight, CalendarCheck, ArrowUpDown } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { queueService } from '../../services/queueService';
 import { tokenService } from '../../services/tokenService';
@@ -12,6 +12,8 @@ import { Loading } from '../../components/common/Loading';
 import { Modal } from '../../components/common/Modal';
 import { TokenCard } from '../../components/queue/TokenCard';
 import { QueueStats } from '../../components/queue/QueueStats';
+import { BookingRequestsTab } from '../../components/receptionist/BookingRequestsTab';
+import { QueueReorderPanel } from '../../components/receptionist/QueueReorderPanel';
 import { useAuth } from '../../contexts/AuthContext';
 import { ROUTES } from '../../utils/constants';
 
@@ -71,6 +73,8 @@ export const ReceptionistDashboardPage = () => {
   const [completedPage, setCompletedPage] = useState(1);
   const pollingRef = useRef(null);
   const [cancelledPage, setCancelledPage] = useState(1);
+  const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'bookings'
+  const [reorderMode, setReorderMode] = useState(false);
 
   // ─── Data fetching ──────────────────────────────────────────────────────────
 
@@ -279,6 +283,32 @@ export const ReceptionistDashboardPage = () => {
           </div>
         </div>
 
+        {/* Tab Navigation */}
+        <div className="flex gap-1 mb-6 bg-gray-100 p-1 rounded-lg w-fit">
+          <button
+            onClick={() => setActiveTab('queue')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${
+              activeTab === 'queue'
+                ? 'bg-white text-teal-700 shadow-sm'
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            <User className="w-4 h-4" />
+            Queue
+          </button>
+          <button
+            onClick={() => setActiveTab('bookings')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all ${
+              activeTab === 'bookings'
+                ? 'bg-white text-teal-700 shadow-sm'
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            <CalendarCheck className="w-4 h-4" />
+            Booking Requests
+          </button>
+        </div>
+
         <Card className="mb-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
@@ -335,123 +365,160 @@ export const ReceptionistDashboardPage = () => {
         </Card>
       </div>
 
-      {loading && !queueData && <Loading text="Loading queue..." />}
-
-      {error && !loading && (
-        <Card className="mb-4">
-          <p className="text-red-600 text-sm">{error}</p>
-        </Card>
+      {/* ── Booking Requests Tab ──────────────────────────────────── */}
+      {activeTab === 'bookings' && (
+        <BookingRequestsTab doctors={doctors} />
       )}
 
-      {!loading && !selectedDoctor && (
-        <Card className="text-center py-12">
-          <User className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-          <p className="text-gray-600">Please select a doctor to view their queue</p>
-        </Card>
-      )}
-
-      {queueData && selectedDoctor && (
+      {/* ── Queue Tab ─────────────────────────────────────────────── */}
+      {activeTab === 'queue' && (
         <>
-          <QueueStats summary={queueData.summary} />
+          {loading && !queueData && <Loading text="Loading queue..." />}
 
-          {/* In Progress */}
-          {queueData.inProgress && (
-            <div className="mb-8">
-              <h2 className="text-xl font-semibold text-gray-900 mb-4">Current Consultation</h2>
-              <div className="max-w-md">
-                <TokenCard token={queueData.inProgress} />
-              </div>
-            </div>
+          {error && !loading && (
+            <Card className="mb-4">
+              <p className="text-red-600 text-sm">{error}</p>
+            </Card>
           )}
 
-          {/* Waiting Queue */}
-          <div className="mb-8">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">
-              Waiting Queue ({queueData.waiting?.length || 0})
-            </h2>
-            {queueData.waiting && queueData.waiting.length > 0 ? (
-              <>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
-                  {queueData.waiting
-                    .slice((waitingPage - 1) * PAGE_SIZE, waitingPage * PAGE_SIZE)
-                    .map((token) => (
-                      <div key={token.tokenId} className="flex flex-col">
-                        <TokenCard token={token} className="flex-1" />
-                        <Button
-                          variant="softDanger"
-                          size="sm"
-                          fullWidth
-                          className="mt-2 shrink-0"
-                          onClick={() => handleCancelToken(token.tokenId)}
-                          disabled={actionLoading}
-                        >
-                          Cancel Token
-                        </Button>
+          {!loading && !selectedDoctor && (
+            <Card className="text-center py-12">
+              <User className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+              <p className="text-gray-600">Please select a doctor to view their queue</p>
+            </Card>
+          )}
+
+          {queueData && selectedDoctor && (
+            <>
+              <QueueStats summary={queueData.summary} />
+
+              {/* In Progress */}
+              {queueData.inProgress && (
+                <div className="mb-8">
+                  <h2 className="text-xl font-semibold text-gray-900 mb-4">Current Consultation</h2>
+                  <div className="max-w-md">
+                    <TokenCard token={queueData.inProgress} />
+                  </div>
+                </div>
+              )}
+
+              {/* Waiting Queue */}
+              <div className="mb-8">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-semibold text-gray-900">
+                    Waiting Queue ({queueData.waiting?.length || 0})
+                  </h2>
+                  {queueData.waiting?.length > 1 && (
+                    <button
+                      onClick={() => setReorderMode(!reorderMode)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border transition-colors ${
+                        reorderMode
+                          ? 'bg-teal-50 text-teal-700 border-teal-300'
+                          : 'text-gray-500 border-gray-300 hover:bg-gray-50'
+                      }`}
+                    >
+                      <ArrowUpDown className="w-4 h-4" />
+                      {reorderMode ? 'Exit Reorder' : 'Reorder'}
+                    </button>
+                  )}
+                </div>
+
+                {queueData.waiting && queueData.waiting.length > 0 ? (
+                  reorderMode ? (
+                    <QueueReorderPanel
+                      waitingTokens={queueData.waiting}
+                      selectedDoctor={selectedDoctor}
+                      selectedDate={selectedDate}
+                      onReorderSuccess={() => fetchQueue(true)}
+                      onCancelToken={handleCancelToken}
+                      actionLoading={actionLoading}
+                    />
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
+                        {queueData.waiting
+                          .slice((waitingPage - 1) * PAGE_SIZE, waitingPage * PAGE_SIZE)
+                          .map((token) => (
+                            <div key={token.tokenId} className="flex flex-col">
+                              <TokenCard token={token} className="flex-1" />
+                              <Button
+                                variant="softDanger"
+                                size="sm"
+                                fullWidth
+                                className="mt-2 shrink-0"
+                                onClick={() => handleCancelToken(token.tokenId)}
+                                disabled={actionLoading}
+                              >
+                                Cancel Token
+                              </Button>
+                            </div>
+                          ))}
                       </div>
-                    ))}
-                </div>
-                <Pagination
-                  page={waitingPage}
-                  total={queueData.waiting.length}
-                  onPrev={() => setWaitingPage((p) => p - 1)}
-                  onNext={() => setWaitingPage((p) => p + 1)}
-                />
-              </>
-            ) : (
-              <Card>
-                <p className="text-center text-gray-500 py-8">No patients waiting</p>
-              </Card>
-            )}
-          </div>
-
-          {/* Completed */}
-          <div className="mb-8">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">
-              Completed ({queueData.completed?.length || 0})
-            </h2>
-            {queueData.completed && queueData.completed.length > 0 ? (
-              <>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
-                  {queueData.completed
-                    .slice((completedPage - 1) * PAGE_SIZE, completedPage * PAGE_SIZE)
-                    .map((token) => (
-                      <TokenCard key={token.tokenId} token={token} />
-                    ))}
-                </div>
-                <Pagination
-                  page={completedPage}
-                  total={queueData.completed.length}
-                  onPrev={() => setCompletedPage((p) => p - 1)}
-                  onNext={() => setCompletedPage((p) => p + 1)}
-                />
-              </>
-            ) : (
-              <Card>
-                <p className="text-center text-gray-500 py-8">No completed consultations yet</p>
-              </Card>
-            )}
-          </div>
-
-          {/* Cancelled */}
-          {queueData.cancelled && queueData.cancelled.length > 0 && (
-            <div className="mb-8">
-              <h2 className="text-xl font-semibold text-gray-900 mb-4">
-                Cancelled ({queueData.cancelled.length})
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
-                {queueData.cancelled
-                  .slice((cancelledPage - 1) * PAGE_SIZE, cancelledPage * PAGE_SIZE)
-                  .map((token) => (
-                    <TokenCard key={token.tokenId} token={token} />
-                  ))}
+                      <Pagination
+                        page={waitingPage}
+                        total={queueData.waiting.length}
+                        onPrev={() => setWaitingPage((p) => p - 1)}
+                        onNext={() => setWaitingPage((p) => p + 1)}
+                      />
+                    </>
+                  )
+                ) : (
+                  <Card>
+                    <p className="text-center text-gray-500 py-8">No patients waiting</p>
+                  </Card>
+                )}
               </div>
-              <Pagination
-                page={cancelledPage}
-                total={queueData.cancelled.length}
-                onPrev={() => setCancelledPage((p) => p - 1)}
-                onNext={() => setCancelledPage((p) => p + 1)}
-              />
-            </div>
+
+              {/* Completed */}
+              <div className="mb-8">
+                <h2 className="text-xl font-semibold text-gray-900 mb-4">
+                  Completed ({queueData.completed?.length || 0})
+                </h2>
+                {queueData.completed && queueData.completed.length > 0 ? (
+                  <>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
+                      {queueData.completed
+                        .slice((completedPage - 1) * PAGE_SIZE, completedPage * PAGE_SIZE)
+                        .map((token) => (
+                          <TokenCard key={token.tokenId} token={token} />
+                        ))}
+                    </div>
+                    <Pagination
+                      page={completedPage}
+                      total={queueData.completed.length}
+                      onPrev={() => setCompletedPage((p) => p - 1)}
+                      onNext={() => setCompletedPage((p) => p + 1)}
+                    />
+                  </>
+                ) : (
+                  <Card>
+                    <p className="text-center text-gray-500 py-8">No completed consultations yet</p>
+                  </Card>
+                )}
+              </div>
+
+              {/* Cancelled */}
+              {queueData.cancelled && queueData.cancelled.length > 0 && (
+                <div className="mb-8">
+                  <h2 className="text-xl font-semibold text-gray-900 mb-4">
+                    Cancelled ({queueData.cancelled.length})
+                  </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
+                    {queueData.cancelled
+                      .slice((cancelledPage - 1) * PAGE_SIZE, cancelledPage * PAGE_SIZE)
+                      .map((token) => (
+                        <TokenCard key={token.tokenId} token={token} />
+                      ))}
+                  </div>
+                  <Pagination
+                    page={cancelledPage}
+                    total={queueData.cancelled.length}
+                    onPrev={() => setCancelledPage((p) => p - 1)}
+                    onNext={() => setCancelledPage((p) => p + 1)}
+                  />
+                </div>
+              )}
+            </>
           )}
         </>
       )}

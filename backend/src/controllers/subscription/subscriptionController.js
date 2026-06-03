@@ -248,7 +248,11 @@ export const getMyClinic = async (req, res) => {
 
 export const updateClinicInfo = async (req, res) => {
     try {
-        const { name, contact, address, settings } = req.body;
+        const {
+            name, contact, address, settings,
+            // Phase 2: Patient Portal fields
+            description, treatments, isPubliclyListed, bookingSettings
+        } = req.body;
         
         // Find the clinic belonging to the logged-in owner
         const clinic = await Clinic.findOne({ owner: req.user.id });
@@ -256,11 +260,22 @@ export const updateClinicInfo = async (req, res) => {
             return res.status(404).json({ success: false, message: 'Clinic not found' });
         }
 
-        // Update allowed fields
+        // Update allowed fields — original
         if (name) clinic.name = name;
         if (contact) clinic.contact = { ...clinic.contact, ...contact };
         if (address) clinic.address = { ...clinic.address, ...address };
         if (settings) clinic.settings = { ...clinic.settings, ...settings };
+
+        // Phase 2: Patient Portal fields
+        if (description !== undefined) clinic.description = description;
+        if (treatments !== undefined) clinic.treatments = treatments;
+        if (isPubliclyListed !== undefined) clinic.isPubliclyListed = isPubliclyListed;
+        if (bookingSettings !== undefined) {
+            clinic.bookingSettings = {
+                ...clinic.bookingSettings,
+                ...bookingSettings
+            };
+        }
 
         await clinic.save();
 

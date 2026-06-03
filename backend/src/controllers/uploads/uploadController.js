@@ -101,7 +101,8 @@ export const getPresignedUrl = async (req, res) => {
             Bucket: process.env.AWS_S3_BUCKET,
             Key: key,
             ContentType: fileType,
-            ContentLength: MAX_FILE_SIZE, // Enforce max size on S3 side
+            // Note: ContentLength is NOT set here — it would enforce an EXACT
+            // file size, not a maximum. Max size is validated client-side (5 MB).
         });
 
         const uploadUrl = await getSignedUrl(s3Client, command, {
@@ -118,7 +119,7 @@ export const getPresignedUrl = async (req, res) => {
         console.error('[Upload] Presigned URL generation failed:', error);
         return res.status(500).json({
             success: false,
-            message: 'Failed to generate upload URL',
+            message: 'Failed to generate upload URL: ' + error.message,
         });
     }
 };
