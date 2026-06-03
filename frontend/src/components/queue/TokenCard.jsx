@@ -62,7 +62,7 @@ export const TokenCard = ({
                 {token.status}
               </Badge>
               {token.isEmergency && (
-                <Badge variant="danger" size="sm" className="animate-pulse font-bold bg-red-600 text-white flex items-center gap-0.5">
+                <Badge variant="danger" size="sm" className="animate-pulse font-bold flex items-center gap-0.5">
                   🚨 EMERGENCY
                 </Badge>
               )}

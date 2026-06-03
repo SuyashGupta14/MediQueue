@@ -79,17 +79,7 @@ export const cancelToken = async (req, res) => {
 
     const now = new Date();
 
-    if (
-      userRole === ROLES.RECEPTIONIST &&
-      token.expectedStartTime &&
-      token.expectedStartTime < now
-    ) {
-      await session.abortTransaction();
-      return res.status(400).json({
-        success: false,
-        message: "Cannot cancel a token whose time has already passed",
-      });
-    }
+
 
     if (token.tokenDate < tokenDateStart || token.tokenDate >= tokenDateEnd) {
       await session.abortTransaction();
