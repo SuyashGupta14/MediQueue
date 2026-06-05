@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { RefreshCw, Clock, User, Building2, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
+import { RefreshCw, Clock, User, Building2, CheckCircle, XCircle, AlertCircle, Star } from 'lucide-react';
 import axiosInstance from '../../utils/axios';
 import { useTrackingSocket } from '../../hooks/useTrackingSocket';
 
@@ -48,6 +48,14 @@ export const TokenTrackingPage = () => {
     const retryTimerRef = useRef(null);
     const retryCountdownRef = useRef(null);
 
+    // Review states
+    const [rating, setRating] = useState(0);
+    const [hoverRating, setHoverRating] = useState(0);
+    const [reviewText, setReviewText] = useState('');
+    const [submittingReview, setSubmittingReview] = useState(false);
+    const [reviewSuccess, setReviewSuccess] = useState(false);
+    const [reviewError, setReviewError] = useState('');
+
     // Real-time tracking updates via Socket.io
     // Merges with existing data to preserve doctor/clinic fields the socket doesn't resend
     useTrackingSocket(slug, (trackingData) => {
@@ -64,10 +72,59 @@ export const TokenTrackingPage = () => {
                 },
                 doctor: trackingData.doctor?.name ? trackingData.doctor : prev.doctor,
                 clinic: trackingData.clinic?.name ? trackingData.clinic : prev.clinic,
+                review: trackingData.review ? { ...prev.review, ...trackingData.review } : (
+                    prev.review ? {
+                        ...prev.review,
+                        canReview: prev.review.hasReviewed ? false : (trackingData.token?.status === 'COMPLETED' || prev.review.canReview),
+                    } : {
+                        canReview: trackingData.token?.status === 'COMPLETED',
+                        hasReviewed: false,
+                        existingReview: null
+                    }
+                )
             };
         });
         setLastRefresh(new Date());
     });
+
+    const handleSubmitReview = async (e) => {
+        e.preventDefault();
+        if (rating < 1 || rating > 5) {
+            setReviewError('Please select a rating between 1 and 5 stars.');
+            return;
+        }
+
+        setSubmittingReview(true);
+        setReviewError('');
+
+        try {
+            const response = await axiosInstance.post('/api/reviews', {
+                trackingSlug: slug,
+                rating,
+                reviewText
+            });
+
+            if (response.data.success) {
+                setReviewSuccess(true);
+                setData(prev => {
+                    if (!prev) return prev;
+                    return {
+                        ...prev,
+                        review: {
+                            canReview: false,
+                            hasReviewed: true,
+                            existingReview: response.data.data.review
+                        }
+                    };
+                });
+            }
+        } catch (err) {
+            console.error('Submit review error:', err);
+            setReviewError(err.response?.data?.message || 'Failed to submit review. Please try again.');
+        } finally {
+            setSubmittingReview(false);
+        }
+    };
 
     const fetchStatus = useCallback(async () => {
         try {
@@ -241,14 +298,129 @@ export const TokenTrackingPage = () => {
                         </div>
                     )}
 
-                    {/* Completed Message */}
+                    {/* Completed Message / Review Form */}
                     {token.status === 'COMPLETED' && (
-                        <div className="p-6 bg-green-50 border-b border-green-100">
-                            <div className="text-center">
-                                <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-3" />
-                                <p className="text-green-700 font-semibold text-lg">Consultation Completed!</p>
-                                <p className="text-green-600 text-sm mt-1">Thank you for visiting</p>
-                            </div>
+                        <div className="p-6 bg-green-50/70 border-b border-green-100">
+                            {/* If already reviewed or submitted in current session */}
+                            {(reviewSuccess || data.review?.hasReviewed) ? (
+                                <div className="text-center py-4">
+                                    <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4 border border-green-200 shadow-xs">
+                                        <CheckCircle className="w-8 h-8 text-green-600 animate-bounce" />
+                                    </div>
+                                    <h3 className="text-xl font-bold text-gray-900 mb-2">Review Submitted!</h3>
+                                    <p className="text-sm text-green-700 font-medium bg-green-100/50 inline-block px-4 py-1.5 rounded-full border border-green-200/50 mb-6">
+                                        Thank you! Your review helps other patients.
+                                    </p>
+                                    
+                                    {/* Display the submitted review details */}
+                                    {(data.review?.existingReview || (reviewSuccess && rating > 0)) && (
+                                        <div className="bg-white rounded-xl p-4 border border-gray-150 max-w-sm mx-auto text-left shadow-xs">
+                                            <div className="flex items-center gap-1 mb-2">
+                                                {[1, 2, 3, 4, 5].map((star) => {
+                                                    const rVal = data.review?.existingReview?.rating || rating;
+                                                    return (
+                                                        <Star 
+                                                            key={star} 
+                                                            className={`w-4 h-4 ${star <= rVal ? 'text-amber-500 fill-amber-500' : 'text-gray-200'}`} 
+                                                        />
+                                                    );
+                                                })}
+                                                <span className="text-xs font-bold text-gray-500 ml-2">
+                                                    {data.review?.existingReview?.rating || rating}/5
+                                                </span>
+                                            </div>
+                                            {(data.review?.existingReview?.reviewText || (reviewSuccess && reviewText)) && (
+                                                <p className="text-sm text-gray-700 italic border-l-2 border-teal-500 pl-3">
+                                                    "{data.review?.existingReview?.reviewText || reviewText}"
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="py-2">
+                                    {/* Success Message Banner */}
+                                    <div className="text-center mb-6">
+                                        <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                                            <CheckCircle className="w-6 h-6 text-green-600" />
+                                        </div>
+                                        <h3 className="text-lg font-bold text-green-900">Consultation Completed!</h3>
+                                        <p className="text-xs text-green-700">Thank you for visiting.</p>
+                                    </div>
+                                    
+                                    {/* Rate Your Visit Form */}
+                                    <div className="bg-white rounded-xl p-5 border border-gray-150 shadow-sm">
+                                        <h4 className="text-md font-bold text-gray-900 text-center mb-1">Rate your visit</h4>
+                                        <p className="text-xs text-gray-500 text-center mb-4">
+                                            How was your consultation with Dr. {doctor.name} at {clinic.name}?
+                                        </p>
+                                        
+                                        <form onSubmit={handleSubmitReview} className="space-y-4">
+                                            {/* Star Selector */}
+                                            <div className="flex justify-center items-center gap-2 py-1">
+                                                {[1, 2, 3, 4, 5].map((star) => (
+                                                    <button
+                                                        key={star}
+                                                        type="button"
+                                                        onClick={() => setRating(star)}
+                                                        onMouseEnter={() => setHoverRating(star)}
+                                                        onMouseLeave={() => setHoverRating(0)}
+                                                        className="focus:outline-hidden transition-all active:scale-90 hover:scale-110 cursor-pointer p-0.5"
+                                                    >
+                                                        <Star
+                                                            className={`w-9 h-9 transition-colors ${
+                                                                star <= (hoverRating || rating)
+                                                                    ? 'text-amber-400 fill-amber-400'
+                                                                    : 'text-gray-200'
+                                                            }`}
+                                                        />
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            
+                                            {/* Text Area */}
+                                            <div className="space-y-1">
+                                                <div className="flex justify-between text-xs font-semibold text-gray-500">
+                                                    <label htmlFor="reviewText">How was your experience? (Optional)</label>
+                                                    <span className={reviewText.length >= 480 ? "text-red-500" : "text-gray-400"}>
+                                                        {reviewText.length}/500
+                                                    </span>
+                                                </div>
+                                                <textarea
+                                                    id="reviewText"
+                                                    value={reviewText}
+                                                    onChange={(e) => setReviewText(e.target.value.slice(0, 500))}
+                                                    maxLength={500}
+                                                    rows={3}
+                                                    placeholder="Share details of your consultation (max 500 characters)..."
+                                                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-teal-500 focus:border-transparent resize-none text-sm text-gray-800"
+                                                />
+                                            </div>
+                                            
+                                            {reviewError && (
+                                                <div className="p-3 bg-red-50 text-red-600 rounded-lg text-xs font-medium border border-red-200">
+                                                    {reviewError}
+                                                </div>
+                                            )}
+                                            
+                                            <button
+                                                type="submit"
+                                                disabled={rating === 0 || submittingReview}
+                                                className="w-full flex items-center justify-center gap-2 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                {submittingReview ? (
+                                                    <>
+                                                        <RefreshCw className="w-4 h-4 animate-spin" />
+                                                        Submitting Review...
+                                                    </>
+                                                ) : (
+                                                    'Submit Review'
+                                                )}
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
 
