@@ -84,6 +84,7 @@ app.use('/api/discover', clinicDiscoveryRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/appointments', appointmentRequestRoutes);
 app.use('/api/uploads', uploadRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 app.get('/', (req, res) => {
     res.json({ message: 'MediQueue API is running!' });
