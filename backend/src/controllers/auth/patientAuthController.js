@@ -33,10 +33,11 @@ const issuePatientCookie = (res, user) => {
 // ─────────────────────────────────────────────────────────────────────────────
 export const patientSignup = async (req, res) => {
     try {
-        const { name, email, phone, password } = req.body;
+        const { name, username, email, phone, password } = req.body;
+        const displayName = name || username;
 
         // Basic validation
-        if (!name || !email || !password) {
+        if (!displayName || !email || !password) {
             return res.status(400).json({
                 success: false,
                 message: 'Please provide name, email, and password'
@@ -71,7 +72,7 @@ export const patientSignup = async (req, res) => {
         // Create patient user
         // clinicId is null for patients — they're not tied to any clinic
         const patient = new User({
-            username:          name.trim(),
+            username:          displayName.trim(),
             email:             email.toLowerCase().trim(),
             phone:             phone || null,
             password:          hashedPassword,
@@ -90,7 +91,7 @@ export const patientSignup = async (req, res) => {
         const emailResult = await sendPatientVerificationEmail(
             email,
             verificationToken,
-            name.trim()
+            displayName.trim()
         );
         if (!emailResult.success) {
             console.warn('⚠️  Patient verification email failed:', emailResult.error);

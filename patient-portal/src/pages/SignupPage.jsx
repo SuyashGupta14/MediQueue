@@ -20,13 +20,19 @@ export const SignupPage = () => {
     setLoading(true);
     try {
       const { data } = await patientAxios.post('/api/patient-auth/signup', {
+        name: form.username,
         username: form.username,
         email: form.email,
         phone: form.phone,
         password: form.password,
       });
       if (data.success) {
-        navigate('/verify-email', { state: { email: form.email } });
+        navigate('/verify-email', {
+          state: {
+            email: form.email,
+            verificationToken: data.data?.verificationToken
+          }
+        });
       } else {
         setError(data.message || 'Signup failed');
       }

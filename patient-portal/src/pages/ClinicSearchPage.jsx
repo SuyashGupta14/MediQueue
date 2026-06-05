@@ -7,6 +7,7 @@ export const ClinicSearchPage = () => {
   const [clinics, setClinics] = useState([]);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState('');
+  const [searchVal, setSearchVal] = useState('');
   const [city, setCity] = useState('');
   const [treatment, setTreatment] = useState('');
   const [cities, setCities] = useState([]);
@@ -17,6 +18,15 @@ export const ClinicSearchPage = () => {
     patientAxios.get('/api/discover/cities').then(r => setCities(r.data.data || [])).catch(() => {});
     patientAxios.get('/api/discover/treatments').then(r => setTreatments(r.data.data || [])).catch(() => {});
   }, []);
+
+  // Debounce search input to avoid API calls on every keystroke
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setQuery(searchVal);
+    }, 450);
+
+    return () => clearTimeout(handler);
+  }, [searchVal]);
 
   const fetchClinics = useCallback(async () => {
     setLoading(true);
@@ -38,8 +48,8 @@ export const ClinicSearchPage = () => {
     fetchClinics();
   }, [fetchClinics]);
 
-  const clearFilters = () => { setQuery(''); setCity(''); setTreatment(''); };
-  const hasFilters = query || city || treatment;
+  const clearFilters = () => { setSearchVal(''); setQuery(''); setCity(''); setTreatment(''); };
+  const hasFilters = searchVal || city || treatment;
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
@@ -55,8 +65,8 @@ export const ClinicSearchPage = () => {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input
-              value={query}
-              onChange={e => setQuery(e.target.value)}
+              value={searchVal}
+              onChange={e => setSearchVal(e.target.value)}
               placeholder="Search by clinic name or doctor..."
               className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
             />

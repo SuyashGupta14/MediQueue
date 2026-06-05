@@ -21,7 +21,7 @@ export const LoginPage = () => {
     try {
       const data = await login(form.email, form.password);
       if (data.success) {
-        toast.success(`Welcome back, ${data.data?.username || 'Patient'}!`);
+        toast.success(`Welcome back, ${data.user?.name || data.user?.username || 'Patient'}!`);
         navigate('/dashboard');
       } else {
         setError(data.message || 'Login failed');

@@ -49,7 +49,7 @@ export const getPatientMyToken = async (req, res) => {
     }).populate("doctorId", "username email");
 
     if (!activeToken) {
-      return res.status(404).json({
+      return res.status(200).json({
         success: true,
         message: "No active token found for today",
         data: {

@@ -31,7 +31,19 @@ export const DashboardPage = () => {
           patientAxios.get('/api/appointments/my-requests'),
         ]);
         if (tokenRes.status === 'fulfilled' && tokenRes.value.data.success) {
-          setActiveToken(tokenRes.value.data.data);
+          const tokenData = tokenRes.value.data.data;
+          if (tokenData && tokenData.token) {
+            setActiveToken({
+              ...tokenData.token,
+              queuePosition: tokenData.queuePosition,
+              waitingAhead: tokenData.queuePosition ? Math.max(0, tokenData.queuePosition - 1) : 0,
+              estimatedWaitMinutes: tokenData.token.status === 'WAITING' && tokenData.queuePosition
+                ? Math.max(0, tokenData.queuePosition - 1) * 10
+                : null
+            });
+          } else {
+            setActiveToken(null);
+          }
         }
         if (apptRes.status === 'fulfilled' && apptRes.value.data.success) {
           setAppointments(apptRes.value.data.data.requests || []);

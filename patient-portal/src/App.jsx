@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage';
 import { SignupPage } from './pages/SignupPage';
 import { LoginPage } from './pages/LoginPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
+import { VerifyTokenPage } from './pages/VerifyTokenPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ClinicSearchPage } from './pages/ClinicSearchPage';
 import { ClinicDetailPage } from './pages/ClinicDetailPage';
@@ -25,6 +26,7 @@ function App() {
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/verify/:token" element={<VerifyTokenPage />} />
           <Route path="/clinics" element={<ClinicSearchPage />} />
           <Route path="/clinics/:slug" element={<ClinicDetailPage />} />
 

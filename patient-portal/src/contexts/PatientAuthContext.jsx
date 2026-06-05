@@ -12,7 +12,7 @@ export const PatientAuthProvider = ({ children }) => {
     const fetchMe = async () => {
       try {
         const { data } = await patientAxios.get('/api/patient-auth/me');
-        if (data.success) setPatient(data.data);
+        if (data.success) setPatient(data.user);
       } catch {
         setPatient(null);
       } finally {
@@ -24,7 +24,7 @@ export const PatientAuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const { data } = await patientAxios.post('/api/patient-auth/login', { email, password });
-    if (data.success) setPatient(data.data);
+    if (data.success) setPatient(data.user);
     return data;
   };
 
