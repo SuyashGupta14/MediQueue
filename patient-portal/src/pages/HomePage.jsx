@@ -1,8 +1,18 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Activity, Search, Clock, Star, Shield, ArrowRight, CheckCircle } from 'lucide-react';
+import { usePatientAuth } from '../contexts/PatientAuthContext';
 
 export const HomePage = () => {
+  const { patient, loading } = usePatientAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!loading && patient) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [patient, loading, navigate]);
+
   return (
     <div className="min-h-screen">
       {/* Hero */}

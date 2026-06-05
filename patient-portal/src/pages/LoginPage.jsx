@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Activity, Eye, EyeOff, Mail, Lock, AlertCircle } from 'lucide-react';
 import { usePatientAuth } from '../contexts/PatientAuthContext';
@@ -6,11 +6,17 @@ import toast from 'react-hot-toast';
 
 export const LoginPage = () => {
   const navigate = useNavigate();
-  const { login } = usePatientAuth();
+  const { login, patient, loading: authLoading } = usePatientAuth();
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!authLoading && patient) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [patient, authLoading, navigate]);
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
