@@ -281,17 +281,22 @@ export const updateClinicInfo = async (req, res) => {
         if (address) clinic.address = { ...clinic.address, ...address };
         if (settings) clinic.settings = { ...clinic.settings, ...settings };
 
-        // Update location coordinates if provided
-        if (latitude !== undefined && longitude !== undefined && (Number(latitude) !== 0 || Number(longitude) !== 0)) {
-            const latNum = Number(latitude);
-            const lngNum = Number(longitude);
+        // Check if coordinates changed from current database values
+        const currentLng = clinic.location?.coordinates?.[0] || 0;
+        const currentLat = clinic.location?.coordinates?.[1] || 0;
+        const latNum = Number(latitude);
+        const lngNum = Number(longitude);
+        const coordsChanged = (latitude !== undefined && longitude !== undefined) && (latNum !== currentLat || lngNum !== currentLng);
+
+        // Update location coordinates if they were explicitly changed by the user (e.g., dragged pin)
+        if (coordsChanged && latNum !== 0 && lngNum !== 0) {
             if (!isNaN(latNum) && !isNaN(lngNum) && latNum >= -90 && latNum <= 90 && lngNum >= -180 && lngNum <= 180) {
                 clinic.location = {
                     type: 'Point',
                     coordinates: [lngNum, latNum]
                 };
             }
-        } else if (addressChanged || !clinic.location || (clinic.location.coordinates[0] === 0 && clinic.location.coordinates[1] === 0)) {
+        } else if (addressChanged || !clinic.location || (currentLng === 0 && currentLat === 0)) {
             // Auto-geocode on the backend if address changed or coordinates are default [0, 0]
             const coords = await geocodeAddress(clinic.address);
             if (coords && (coords[0] !== 0 || coords[1] !== 0)) {
