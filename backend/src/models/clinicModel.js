@@ -55,6 +55,12 @@ const clinicSchema = new mongoose.Schema({
         pincode: String
     },
 
+    // GeoJSON location field for geo-spatial queries
+    location: {
+        type: { type: String, enum: ['Point'], default: 'Point' },
+        coordinates: { type: [Number], default: [0, 0] }  // [longitude, latitude]
+    },
+
     // Subscription Details
     subscription: {
         tier: {
@@ -184,6 +190,9 @@ clinicSchema.index({ 'address.city': 1, isActive: 1, isPubliclyListed: 1 });
 
 // Treatment filter — $elemMatch / $in queries on treatments array
 clinicSchema.index({ treatments: 1 });
+
+// Geo-spatial index for location queries
+clinicSchema.index({ location: '2dsphere' });
 
 const Clinic = mongoose.model('Clinic', clinicSchema);
 export default Clinic;

@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { sendVerificationEmail } from '../../services/email/emailService.js';
 import { validatePasswordStrength } from '../../utils/passwordValidator.js';
+import { geocodeAddress } from '../../services/geocodingService.js';
 /**
  * Clinic Owner Signup
  * Creates both a clinic and the owner user in one transaction
@@ -21,7 +22,9 @@ export const clinicSignup = async (req, res) => {
             clinicName,
             clinicPhone,
             clinicEmail,
-            address
+            address,
+            latitude,
+            longitude
         } = req.body;
 
         // Validation
@@ -38,6 +41,37 @@ export const clinicSignup = async (req, res) => {
                 success: false,
                 message: `Weak password: ${errors.join(', ')}`
             });
+        }
+
+        // Latitude and Longitude validation (optional, but if provided, both must be valid)
+        let coordinates = null;
+        if ((latitude !== undefined && latitude !== null) || (longitude !== undefined && longitude !== null)) {
+            if (latitude === undefined || latitude === null || longitude === undefined || longitude === null) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Both latitude and longitude must be provided together'
+                });
+            }
+            const lat = Number(latitude);
+            const lng = Number(longitude);
+            if (isNaN(lat) || lat < -90 || lat > 90) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Latitude must be a valid number between -90 and 90'
+                });
+            }
+            if (isNaN(lng) || lng < -180 || lng > 180) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Longitude must be a valid number between -180 and 180'
+                });
+            }
+            coordinates = [lng, lat];
+        }
+
+        // Resolve coordinates from address if not explicitly provided
+        if (!coordinates) {
+            coordinates = await geocodeAddress(address);
         }
 
         // Check if user already exists
@@ -97,6 +131,10 @@ export const clinicSignup = async (req, res) => {
             address: address || {
                 city: 'Not specified',
                 state: 'Not specified'
+            },
+            location: {
+                type: 'Point',
+                coordinates: coordinates || [0, 0]
             },
             subscription: {
                 tier: 'FREE_TRIAL',
