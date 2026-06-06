@@ -250,6 +250,7 @@ export const updateClinicInfo = async (req, res) => {
     try {
         const {
             name, contact, address, settings,
+            latitude, longitude,
             // Phase 2: Patient Portal fields
             description, treatments, isPubliclyListed, bookingSettings
         } = req.body;
@@ -265,6 +266,18 @@ export const updateClinicInfo = async (req, res) => {
         if (contact) clinic.contact = { ...clinic.contact, ...contact };
         if (address) clinic.address = { ...clinic.address, ...address };
         if (settings) clinic.settings = { ...clinic.settings, ...settings };
+
+        // Update location coordinates if provided
+        if (latitude !== undefined && longitude !== undefined) {
+            const latNum = Number(latitude);
+            const lngNum = Number(longitude);
+            if (!isNaN(latNum) && !isNaN(lngNum) && latNum >= -90 && latNum <= 90 && lngNum >= -180 && lngNum <= 180) {
+                clinic.location = {
+                    type: 'Point',
+                    coordinates: [lngNum, latNum]
+                };
+            }
+        }
 
         // Phase 2: Patient Portal fields
         if (description !== undefined) clinic.description = description;

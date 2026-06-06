@@ -5,6 +5,7 @@ import { OwnerTabNav } from '../../components/layout/OwnerTabNav';
 import { Settings, Save, AlertCircle, CheckCircle2, Clock, MapPin, Phone, Globe } from 'lucide-react';
 import axios from '../../utils/axios';
 import { PatientPortalTab } from '../../components/settings/PatientPortalTab';
+import { GoogleMap, useJsApiLoader, MarkerF } from '@react-google-maps/api';
 
 export const ClinicSettingsPage = () => {
     const { user } = useAuth();
@@ -21,11 +22,67 @@ export const ClinicSettingsPage = () => {
         name: '',
         contact: { phone: '', email: '', website: '' },
         address: { street: '', city: '', state: '', pincode: '' },
+        latitude: 0,
+        longitude: 0,
         settings: { 
             defaultConsultationMinutes: 10,
             workingHours: { start: '09:00', end: '18:00' }
         }
     });
+
+    const googleMapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+    const isApiKeyConfigured = googleMapsApiKey && googleMapsApiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
+
+    const { isLoaded, loadError } = useJsApiLoader({
+        googleMapsApiKey: isApiKeyConfigured ? googleMapsApiKey : '',
+        libraries: ['places']
+    });
+
+    const defaultCenter = { lat: 28.6139, lng: 77.2090 };
+    const [mapCenter, setMapCenter] = useState(defaultCenter);
+    const [geocoding, setGeocoding] = useState(false);
+
+    // Sync map center to coordinates on load
+    useEffect(() => {
+        if (formData.latitude && formData.longitude) {
+            setMapCenter({ lat: formData.latitude, lng: formData.longitude });
+        }
+    }, [formData.latitude, formData.longitude]);
+
+    const handleMarkerDragEnd = (e) => {
+        const newLat = e.latLng.lat();
+        const newLng = e.latLng.lng();
+        setFormData(prev => ({
+            ...prev,
+            latitude: newLat,
+            longitude: newLng
+        }));
+    };
+
+    const handleLocateOnMap = () => {
+        if (!window.google) return;
+        const addressStr = `${formData.address.street || ''}, ${formData.address.city || ''}, ${formData.address.state || ''}, ${formData.address.pincode || ''}`;
+        
+        setGeocoding(true);
+        const geocoder = new window.google.maps.Geocoder();
+        geocoder.geocode({ address: addressStr }, (results, status) => {
+            setGeocoding(false);
+            if (status === 'OK' && results[0]) {
+                const loc = results[0].geometry.location;
+                const newLat = loc.lat();
+                const newLng = loc.lng();
+                
+                setFormData(prev => ({
+                    ...prev,
+                    latitude: newLat,
+                    longitude: newLng
+                }));
+                setMapCenter({ lat: newLat, lng: newLng });
+            } else {
+                alert('Could not pinpoint address on map: ' + status);
+            }
+        });
+    };
 
     useEffect(() => {
         const fetchClinicInfo = async () => {
@@ -46,6 +103,8 @@ export const ClinicSettingsPage = () => {
                             state: data.clinic.address?.state || '', 
                             pincode: data.clinic.address?.pincode || '' 
                         },
+                        latitude: data.clinic.location?.coordinates?.[1] || 0,
+                        longitude: data.clinic.location?.coordinates?.[0] || 0,
                         settings: {
                             defaultConsultationMinutes: data.clinic.settings?.defaultConsultationMinutes || 10,
                             workingHours: {
@@ -257,6 +316,118 @@ export const ClinicSettingsPage = () => {
                                             </div>
                                         </div>
                                     </div>
+                                </div>
+
+                                {/* Location Picker (Map Pin) */}
+                                <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-6">
+                                    <h3 className="text-lg font-medium text-gray-900 mb-2 flex items-center gap-2">
+                                        <MapPin className="w-5 h-5 text-teal-600" />
+                                        Clinic Location Entrance Pinpoint
+                                    </h3>
+                                    <p className="text-sm text-gray-500 mb-4">
+                                        Ensure patients can find your clinic easily. Fill in your address details above, click "Pinpoint Address" to locate, and then drag the pin to your exact clinic entrance.
+                                    </p>
+
+                                    {!isApiKeyConfigured ? (
+                                        <div className="space-y-4">
+                                            <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm">
+                                                <div className="flex gap-2 items-start">
+                                                    <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
+                                                    <div>
+                                                        <p className="font-semibold">Interactive Map Disabled</p>
+                                                        <p className="mt-1">
+                                                            To use the visual map pin picker and address geocoder, please configure a Google Maps API Key in your frontend environment variables:
+                                                        </p>
+                                                        <code className="block mt-2 bg-amber-100 p-2 rounded text-xs select-all">
+                                                            VITE_GOOGLE_MAPS_API_KEY=your_actual_key
+                                                        </code>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
+                                                    <input 
+                                                        type="number" 
+                                                        step="any"
+                                                        value={formData.latitude}
+                                                        onChange={(e) => handleChange(null, 'latitude', parseFloat(e.target.value) || 0)}
+                                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
+                                                    <input 
+                                                        type="number" 
+                                                        step="any"
+                                                        value={formData.longitude}
+                                                        onChange={(e) => handleChange(null, 'longitude', parseFloat(e.target.value) || 0)}
+                                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none"
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ) : !isLoaded ? (
+                                        <div className="h-72 bg-gray-100 rounded-xl flex items-center justify-center border border-gray-200 animate-pulse">
+                                            <div className="flex flex-col items-center gap-3">
+                                                <div className="w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin" />
+                                                <span className="text-sm text-gray-500">Loading Map API...</span>
+                                            </div>
+                                        </div>
+                                    ) : loadError ? (
+                                        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex gap-2">
+                                            <AlertCircle className="w-5 h-5 shrink-0" />
+                                            <div>
+                                                <p className="font-semibold">Error Loading Maps API</p>
+                                                <p className="mt-1">Please check your internet connection or API Key configuration.</p>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-4">
+                                            <div className="flex gap-2 items-center justify-between">
+                                                <button
+                                                    type="button"
+                                                    disabled={geocoding}
+                                                    onClick={handleLocateOnMap}
+                                                    className="px-4 py-2 text-sm font-medium text-teal-700 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 transition-colors disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+                                                >
+                                                    {geocoding ? (
+                                                        <>
+                                                            <div className="w-3.5 h-3.5 border-2 border-teal-700 border-t-transparent rounded-full animate-spin" />
+                                                            Pinpointing...
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <MapPin className="w-4 h-4" />
+                                                            Pinpoint Address
+                                                        </>
+                                                    )}
+                                                </button>
+                                                <span className="text-xs text-gray-500 font-mono">
+                                                    Coordinates: {formData.latitude.toFixed(6)}, {formData.longitude.toFixed(6)}
+                                                </span>
+                                            </div>
+
+                                            <div className="h-72 w-full rounded-xl overflow-hidden border border-gray-200 shadow-inner">
+                                                <GoogleMap
+                                                    mapContainerClassName="w-full h-full"
+                                                    center={mapCenter}
+                                                    zoom={15}
+                                                    options={{
+                                                        mapTypeControl: false,
+                                                        streetViewControl: false,
+                                                        fullscreenControl: true,
+                                                    }}
+                                                >
+                                                    <MarkerF
+                                                        position={{ lat: formData.latitude || defaultCenter.lat, lng: formData.longitude || defaultCenter.lng }}
+                                                        draggable={true}
+                                                        onDragEnd={handleMarkerDragEnd}
+                                                    />
+                                                </GoogleMap>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Contact Info */}
