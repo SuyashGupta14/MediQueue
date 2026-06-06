@@ -11,77 +11,72 @@ export const geocodeAddress = async (address) => {
 
     const { street, city, state, country = 'India', pincode } = address;
     
-    // Construct query parts
-    const queryParts = [];
-    if (street) queryParts.push(street);
-    if (city) queryParts.push(city);
-    if (state) queryParts.push(state);
-    if (country) queryParts.push(country);
-    if (pincode) queryParts.push(pincode);
+    // We will try three levels of query specificity in sequence:
+    // Level 1: Full query with street, city, state, country, pincode
+    // Level 2: Query with street, city, state, country (exclude pincode, which often causes Nominatim failures in India)
+    // Level 3: City-level query (city, state, country)
+    
+    const level1Parts = [];
+    if (street) level1Parts.push(street);
+    if (city) level1Parts.push(city);
+    if (state) level1Parts.push(state);
+    if (country) level1Parts.push(country);
+    if (pincode) level1Parts.push(pincode);
+    const query1 = level1Parts.join(', ').trim();
 
-    const searchQuery = queryParts.join(', ').trim();
-    if (!searchQuery) {
-        return [0, 0];
-    }
+    const level2Parts = [];
+    if (street) level2Parts.push(street);
+    if (city) level2Parts.push(city);
+    if (state) level2Parts.push(state);
+    if (country) level2Parts.push(country);
+    const query2 = level2Parts.join(', ').trim();
 
-    try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}&limit=1`;
-        
-        const response = await fetch(url, {
-            headers: {
-                'User-Agent': 'MediQueue-Clinic-App/1.0.0 (contact: admin@mediqueue.com)'
+    const level3Parts = [];
+    if (city) level3Parts.push(city);
+    if (state) level3Parts.push(state);
+    if (country) level3Parts.push(country);
+    const query3 = level3Parts.join(', ').trim();
+
+    // Remove duplicates to prevent duplicate requests
+    const queries = [query1, query2, query3].filter((q, idx, self) => q && self.indexOf(q) === idx);
+
+    for (const searchQuery of queries) {
+        try {
+            // Respect Nominatim's usage policy (max 1 request per second).
+            // Introduce a small delay if it is not the first query.
+            if (searchQuery !== queries[0]) {
+                await new Promise(resolve => setTimeout(resolve, 1000));
             }
-        });
 
-        if (!response.ok) {
-            console.warn(`Geocoding failed for address: ${searchQuery}. Status: ${response.status}`);
-            return [0, 0];
-        }
-
-        const data = await response.json();
-        
-        if (data && data.length > 0) {
-            const lon = parseFloat(data[0].lon);
-            const lat = parseFloat(data[0].lat);
+            const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}&limit=1`;
             
-            if (!isNaN(lon) && !isNaN(lat)) {
-                return [lon, lat];
-            }
-        }
-        
-        // If full address geocoding fails, let's try a broader search using city/state/country/pincode
-        console.warn(`No geocoding results found for full address: ${searchQuery}. Retrying with broader query...`);
-        const fallbackParts = [];
-        if (city) fallbackParts.push(city);
-        if (state) fallbackParts.push(state);
-        if (country) fallbackParts.push(country);
-        if (pincode) fallbackParts.push(pincode);
-        
-        const fallbackQuery = fallbackParts.join(', ').trim();
-        if (fallbackQuery && fallbackQuery !== searchQuery) {
-            const fallbackUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(fallbackQuery)}&limit=1`;
-            const fallbackResponse = await fetch(fallbackUrl, {
+            const response = await fetch(url, {
                 headers: {
-                    'User-Agent': 'MediQueue-Clinic-App/1.0.0 (contact: admin@mediqueue.com)'
+                    'User-Agent': 'MediQueueClinicApp/1.0 (contact: admin@mediqueue.com)'
                 }
             });
-            if (fallbackResponse.ok) {
-                const fallbackData = await fallbackResponse.json();
-                if (fallbackData && fallbackData.length > 0) {
-                    const lon = parseFloat(fallbackData[0].lon);
-                    const lat = parseFloat(fallbackData[0].lat);
-                    if (!isNaN(lon) && !isNaN(lat)) {
-                        console.log(`Successfully geocoded broader query: ${fallbackQuery} to [${lon}, ${lat}]`);
-                        return [lon, lat];
-                    }
+
+            if (!response.ok) {
+                console.warn(`Geocoding failed for query: "${searchQuery}". Status: ${response.status}`);
+                continue;
+            }
+
+            const data = await response.json();
+            
+            if (data && data.length > 0) {
+                const lon = parseFloat(data[0].lon);
+                const lat = parseFloat(data[0].lat);
+                
+                if (!isNaN(lon) && !isNaN(lat)) {
+                    console.log(`Successfully geocoded query: "${searchQuery}" to [${lon}, ${lat}]`);
+                    return [lon, lat];
                 }
             }
+        } catch (error) {
+            console.error(`Error during geocoding for query "${searchQuery}":`, error.message);
         }
-        
-        console.warn(`No geocoding results found for address: ${searchQuery}`);
-        return [0, 0];
-    } catch (error) {
-        console.error(`Error during geocoding:`, error.message);
-        return [0, 0];
     }
+
+    console.warn(`Geocoding failed for all queries for address:`, address);
+    return [0, 0];
 };

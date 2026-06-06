@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import Razorpay from 'razorpay';
 import Clinic from '../../models/clinicModel.js';
 import Payment from '../../models/paymentModel.js';
+import { geocodeAddress } from '../../services/geocodingService.js';
 
 const PLANS = {
     FREE_TRIAL: {
@@ -261,6 +262,19 @@ export const updateClinicInfo = async (req, res) => {
             return res.status(404).json({ success: false, message: 'Clinic not found' });
         }
 
+        // Check if address changed
+        let addressChanged = false;
+        if (address) {
+            if (
+                address.street !== clinic.address?.street ||
+                address.city !== clinic.address?.city ||
+                address.state !== clinic.address?.state ||
+                address.pincode !== clinic.address?.pincode
+            ) {
+                addressChanged = true;
+            }
+        }
+
         // Update allowed fields — original
         if (name) clinic.name = name;
         if (contact) clinic.contact = { ...clinic.contact, ...contact };
@@ -268,13 +282,22 @@ export const updateClinicInfo = async (req, res) => {
         if (settings) clinic.settings = { ...clinic.settings, ...settings };
 
         // Update location coordinates if provided
-        if (latitude !== undefined && longitude !== undefined) {
+        if (latitude !== undefined && longitude !== undefined && (Number(latitude) !== 0 || Number(longitude) !== 0)) {
             const latNum = Number(latitude);
             const lngNum = Number(longitude);
             if (!isNaN(latNum) && !isNaN(lngNum) && latNum >= -90 && latNum <= 90 && lngNum >= -180 && lngNum <= 180) {
                 clinic.location = {
                     type: 'Point',
                     coordinates: [lngNum, latNum]
+                };
+            }
+        } else if (addressChanged || !clinic.location || (clinic.location.coordinates[0] === 0 && clinic.location.coordinates[1] === 0)) {
+            // Auto-geocode on the backend if address changed or coordinates are default [0, 0]
+            const coords = await geocodeAddress(clinic.address);
+            if (coords && (coords[0] !== 0 || coords[1] !== 0)) {
+                clinic.location = {
+                    type: 'Point',
+                    coordinates: coords
                 };
             }
         }
