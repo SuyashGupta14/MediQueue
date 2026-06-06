@@ -16,7 +16,11 @@ export const ClinicSignupPage = () => {
         password: '',
         confirmPassword: '',
         phone: '',
-        clinicName: ''
+        clinicName: '',
+        street: '',
+        city: '',
+        state: '',
+        pincode: ''
     });
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
@@ -58,7 +62,13 @@ export const ClinicSignupPage = () => {
         setError('');
 
         try {
-            const { confirmPassword, ...signupData } = formData;
+            const { confirmPassword, street, city, state, pincode, ...signupData } = formData;
+            signupData.address = {
+                street,
+                city,
+                state,
+                pincode
+            };
             const response = await axios.post('/api/users/clinic/signup', signupData);
 
             if (response.data.success) {
@@ -123,6 +133,68 @@ export const ClinicSignupPage = () => {
                                     placeholder="City Clinic"
                                 />
                             </div>
+                        </div>
+
+                        {/* Street Address */}
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                Street Address
+                            </label>
+                            <input
+                                type="text"
+                                name="street"
+                                value={formData.street}
+                                onChange={handleChange}
+                                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent outline-none"
+                                placeholder="e.g. 123 Health Ave"
+                            />
+                        </div>
+
+                        {/* City and State side-by-side */}
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                    City
+                                </label>
+                                <input
+                                    type="text"
+                                    name="city"
+                                    value={formData.city}
+                                    onChange={handleChange}
+                                    required
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent outline-none"
+                                    placeholder="e.g. New Delhi"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                    State
+                                </label>
+                                <input
+                                    type="text"
+                                    name="state"
+                                    value={formData.state}
+                                    onChange={handleChange}
+                                    required
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent outline-none"
+                                    placeholder="e.g. Delhi"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Pincode */}
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                Pincode
+                            </label>
+                            <input
+                                type="text"
+                                name="pincode"
+                                value={formData.pincode}
+                                onChange={handleChange}
+                                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent outline-none"
+                                placeholder="e.g. 110001"
+                            />
                         </div>
 
                         {/* Owner Name */}
