@@ -9,58 +9,189 @@ import Review from '../../models/reviewModel.js';
 export const searchClinics = async (req, res) => {
     try {
         const {
-            q,           // Search query (name or city)
-            city,        // Exact city filter
-            treatment,   // Exact treatment filter
+            q,           // Search query (clinic name, doctor name, or treatments)
+            city,        // City filter
+            treatment,   // Treatment filter
             minRating,   // Minimum average rating
+            lat,         // Latitude for geo proximity
+            lng,         // Longitude for geo proximity
+            radiusKm,    // Radius in km for geo proximity
             page = 1,
             limit = 12
         } = req.query;
 
-        // Base query: only active and publicly listed clinics
-        const query = {
-            isActive: true,
-            isPubliclyListed: true
-        };
+        let useGeo = false;
+        let latitude = null;
+        let longitude = null;
+        let radius = null;
 
-        // 1. Full text search on name or city
+        if (lat !== undefined && lng !== undefined) {
+            latitude = parseFloat(lat);
+            longitude = parseFloat(lng);
+            if (!isNaN(latitude) && !isNaN(longitude)) {
+                useGeo = true;
+            }
+        }
+
+        if (radiusKm !== undefined) {
+            radius = parseFloat(radiusKm);
+        }
+
+        // Validate coordinate bounds to prevent MongoDB aggregation crashes
+        if (useGeo) {
+            if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+                console.warn(`Invalid search coordinates: lat=${latitude}, lng=${longitude}. Falling back to standard search.`);
+                useGeo = false;
+            }
+        }
+
+        const pipeline = [];
+
+        // 1. Initial Proximity or Standard Match filter stage
+        if (useGeo) {
+            const geoNearStage = {
+                $geoNear: {
+                    near: {
+                        type: 'Point',
+                        coordinates: [longitude, latitude]
+                    },
+                    distanceField: 'distance',
+                    spherical: true,
+                    query: {
+                        isActive: true,
+                        isPubliclyListed: true
+                    }
+                }
+            };
+
+            if (radius && !isNaN(radius)) {
+                geoNearStage.$geoNear.maxDistance = radius * 1000; // convert km to meters
+            }
+
+            // Apply filters inside geoNear query
+            if (city) {
+                geoNearStage.$geoNear.query['address.city'] = new RegExp(`^${city}$`, 'i');
+            }
+            if (treatment) {
+                geoNearStage.$geoNear.query.treatments = treatment.toLowerCase();
+            }
+            if (minRating) {
+                const ratingNum = Number(minRating);
+                if (!isNaN(ratingNum)) {
+                    geoNearStage.$geoNear.query['ratingsCache.averageRating'] = { $gte: ratingNum };
+                }
+            }
+
+            pipeline.push(geoNearStage);
+
+            // Convert distance field from meters to kilometers (rounded to 2 decimal places)
+            pipeline.push({
+                $addFields: {
+                    distance: { $round: [{ $divide: ['$distance', 1000] }, 2] }
+                }
+            });
+        } else {
+            // Standard search filters match stage
+            const matchQuery = {
+                isActive: true,
+                isPubliclyListed: true
+            };
+
+            if (city) {
+                matchQuery['address.city'] = new RegExp(`^${city}$`, 'i');
+            }
+            if (treatment) {
+                matchQuery.treatments = treatment.toLowerCase();
+            }
+            if (minRating) {
+                const ratingNum = Number(minRating);
+                if (!isNaN(ratingNum)) {
+                    matchQuery['ratingsCache.averageRating'] = { $gte: ratingNum };
+                }
+            }
+
+            pipeline.push({ $match: matchQuery });
+
+            // Sort by average rating and creation date when not sorting by distance
+            pipeline.push({
+                $sort: {
+                    'ratingsCache.averageRating': -1,
+                    createdAt: -1
+                }
+            });
+        }
+
+        // 2. Lookup doctors (to enable search by doctor name)
+        pipeline.push({
+            $lookup: {
+                from: 'users',
+                let: { clinicId: '$_id' },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: {
+                                $and: [
+                                    { $eq: ['$clinicId', '$$clinicId'] },
+                                    { $eq: ['$role', 'DOCTOR'] },
+                                    { $eq: ['$status', 'ACTIVE'] }
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        $project: {
+                            username: 1
+                        }
+                    }
+                ],
+                as: 'doctors'
+            }
+        });
+
+        // 3. Match search term q (Clinic Name, Doctor Name, or Treatments)
         if (q) {
-            query.$text = { $search: q };
+            const escapedQ = q.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'); // Escape regex special chars
+            pipeline.push({
+                $match: {
+                    $or: [
+                        { name: { $regex: escapedQ, $options: 'i' } },
+                        { treatments: { $regex: escapedQ, $options: 'i' } },
+                        { 'doctors.username': { $regex: escapedQ, $options: 'i' } }
+                    ]
+                }
+            });
         }
 
-        // 2. Exact city match
-        if (city) {
-            query['address.city'] = city;
-        }
+        // 4. Project fields to exclude internal info and hide the joined doctors array
+        const projectFields = {
+            subscription: 0,
+            usage: 0,
+            settings: 0,
+            owner: 0,
+            doctors: 0
+        };
+        pipeline.push({ $project: projectFields });
 
-        // 3. Treatment match (case-insensitive via regex or exact match depending on how data is stored.
-        // The model saves treatments lowercase).
-        if (treatment) {
-            query.treatments = treatment.toLowerCase();
-        }
-
-        // 4. Minimum rating
-        if (minRating) {
-            query['ratingsCache.averageRating'] = { $gte: Number(minRating) };
-        }
-
+        // 5. Paginate using facet
         const safePage  = Math.max(1, parseInt(page) || 1);
         const safeLimit = Math.min(50, Math.max(1, parseInt(limit) || 12));
         const skip = (safePage - 1) * safeLimit;
 
-        // Execute query
-        // Sort by text search score if `q` is provided, otherwise by highest rating
-        const sortOptions = q
-            ? { score: { $meta: 'textScore' } }
-            : { 'ratingsCache.averageRating': -1, createdAt: -1 };
+        pipeline.push({
+            $facet: {
+                metadata: [{ $count: 'total' }],
+                data: [
+                    { $skip: skip },
+                    { $limit: safeLimit }
+                ]
+            }
+        });
 
-        const clinics = await Clinic.find(query, q ? { score: { $meta: 'textScore' } } : {})
-            .select('-subscription -usage -settings -owner') // Hide internal details
-            .sort(sortOptions)
-            .skip(skip)
-            .limit(safeLimit);
+        // Execute aggregation
+        const results = await Clinic.aggregate(pipeline);
 
-        const total = await Clinic.countDocuments(query);
+        const clinics = results[0]?.data || [];
+        const total = results[0]?.metadata[0]?.total || 0;
 
         res.status(200).json({
             success: true,
