@@ -27,7 +27,7 @@ export const DashboardPage = () => {
       setLoading(true);
       try {
         const [tokenRes, apptRes] = await Promise.allSettled([
-          patientAxios.get('/api/patient/my-token'),
+          patientAxios.get('/api/appointments/my-token'),
           patientAxios.get('/api/appointments/my-requests'),
         ]);
         if (tokenRes.status === 'fulfilled' && tokenRes.value.data.success) {
