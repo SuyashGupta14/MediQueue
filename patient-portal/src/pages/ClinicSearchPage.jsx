@@ -1,189 +1,409 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, MapPin, Star, ChevronRight, Loader2, Filter, X } from 'lucide-react';
+import {
+  Search, MapPin, Star, ChevronRight, X, Map, List,
+  Navigation, Loader2, SlidersHorizontal, LocateFixed
+} from 'lucide-react';
 import patientAxios from '../utils/axios';
+import { useLocation } from '../hooks/useLocation';
+import { ClinicMap } from '../components/ClinicMap';
 
+const RADIUS_OPTIONS = [
+  { label: '2 km', value: 2 },
+  { label: '5 km', value: 5 },
+  { label: '10 km', value: 10 },
+  { label: '25 km', value: 25 },
+  { label: 'All', value: null },
+];
+
+// ── Skeleton Loader ─────────────────────────────────────────────────────────
+const ClinicSkeleton = () => (
+  <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm animate-pulse">
+    <div className="h-40 bg-gray-200" />
+    <div className="p-4 space-y-3">
+      <div className="h-4 bg-gray-200 rounded w-3/4" />
+      <div className="h-3 bg-gray-200 rounded w-1/2" />
+      <div className="flex gap-1.5">
+        <div className="h-5 bg-gray-200 rounded-full w-16" />
+        <div className="h-5 bg-gray-200 rounded-full w-14" />
+      </div>
+      <div className="h-3 bg-gray-200 rounded w-1/3 mt-3" />
+    </div>
+  </div>
+);
+
+// ── Clinic Card ─────────────────────────────────────────────────────────────
+const ClinicCard = ({ clinic }) => {
+  const rating = clinic.ratingsCache?.averageRating;
+  const reviewCount = clinic.ratingsCache?.totalReviews || 0;
+  const imageUrl = clinic.images?.[0]?.url || clinic.images?.[0];
+
+  return (
+    <Link
+      to={`/clinics/${clinic.slug}`}
+      className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group"
+    >
+      {/* Image */}
+      <div className="h-40 bg-gradient-to-br from-teal-400 to-teal-600 relative overflow-hidden">
+        {imageUrl ? (
+          <img src={imageUrl} alt={clinic.name} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center">
+            <span className="text-5xl font-bold text-white/20">{clinic.name?.charAt(0)}</span>
+          </div>
+        )}
+
+        {/* Distance badge */}
+        {clinic.distance != null && (
+          <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-sm text-white text-xs px-2.5 py-1 rounded-full font-medium flex items-center gap-1">
+            <Navigation className="w-3 h-3" />
+            {clinic.distance} km
+          </div>
+        )}
+
+        {clinic.bookingSettings?.acceptOnlineBookings && (
+          <div className="absolute top-3 right-3 bg-green-500 text-white text-xs px-2 py-0.5 rounded-full font-medium">
+            Online Booking
+          </div>
+        )}
+      </div>
+
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="font-semibold text-gray-900 group-hover:text-teal-700 transition-colors line-clamp-1 text-sm">
+            {clinic.name}
+          </h3>
+          <ChevronRight className="w-4 h-4 text-gray-400 shrink-0 mt-0.5 group-hover:text-teal-600 transition-colors" />
+        </div>
+
+        {clinic.address?.city && (
+          <p className="text-xs text-gray-400 flex items-center gap-1 mt-1">
+            <MapPin className="w-3 h-3" />
+            {[clinic.address.street, clinic.address.city].filter(Boolean).join(', ')}
+          </p>
+        )}
+
+        {clinic.treatments?.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-2">
+            {clinic.treatments.slice(0, 3).map(t => (
+              <span key={t} className="bg-teal-50 text-teal-700 text-xs px-2 py-0.5 rounded-full border border-teal-100">
+                {t}
+              </span>
+            ))}
+            {clinic.treatments.length > 3 && (
+              <span className="text-xs text-gray-400">+{clinic.treatments.length - 3}</span>
+            )}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
+          {rating > 0 ? (
+            <div className="flex items-center gap-1 text-sm">
+              <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+              <span className="font-medium text-gray-700">{rating.toFixed(1)}</span>
+              <span className="text-gray-400 text-xs">({reviewCount})</span>
+            </div>
+          ) : (
+            <span className="text-xs text-gray-400">No reviews yet</span>
+          )}
+          <span className="text-xs text-teal-600 font-medium">View Details →</span>
+        </div>
+      </div>
+    </Link>
+  );
+};
+
+// ── Main Page ───────────────────────────────────────────────────────────────
 export const ClinicSearchPage = () => {
-  const [clinics, setClinics] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [query, setQuery] = useState('');
-  const [searchVal, setSearchVal] = useState('');
-  const [city, setCity] = useState('');
-  const [treatment, setTreatment] = useState('');
-  const [cities, setCities] = useState([]);
-  const [treatments, setTreatments] = useState([]);
+  const { lat, lng, loading: locationLoading, error: locationError, permissionDenied, requestLocation } = useLocation();
 
-  // Load filter options
+  const [clinics, setClinics] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchVal, setSearchVal] = useState('');
+  const [query, setQuery] = useState('');
+  const [treatment, setTreatment] = useState('');
+  const [radiusKm, setRadiusKm] = useState(null); // null = all
+  const [treatments, setTreatments] = useState([]);
+  const [viewMode, setViewMode] = useState('list'); // 'list' | 'map'
+  const [showFilters, setShowFilters] = useState(false);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const observerRef = useRef(null);
+  const loadMoreRef = useRef(null);
+
+  // Load treatment options
   useEffect(() => {
-    patientAxios.get('/api/discover/cities').then(r => setCities(r.data.data || [])).catch(() => {});
     patientAxios.get('/api/discover/treatments').then(r => setTreatments(r.data.data || [])).catch(() => {});
   }, []);
 
-  // Debounce search input to avoid API calls on every keystroke
+  // Debounce search input
   useEffect(() => {
     const handler = setTimeout(() => {
       setQuery(searchVal);
-    }, 450);
-
+      setPage(1);
+    }, 400);
     return () => clearTimeout(handler);
   }, [searchVal]);
 
-  const fetchClinics = useCallback(async () => {
-    setLoading(true);
+  // Reset page when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [treatment, radiusKm, lat, lng]);
+
+  // Fetch clinics
+  const fetchClinics = useCallback(async (pageNum = 1, append = false) => {
+    if (!append) setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (query) params.set('search', query);
-      if (city) params.set('city', city);
+      if (query) params.set('q', query);
       if (treatment) params.set('treatment', treatment);
+      if (lat && lng) {
+        params.set('lat', lat);
+        params.set('lng', lng);
+      }
+      if (radiusKm && lat && lng) params.set('radiusKm', radiusKm);
+      params.set('page', pageNum);
+      params.set('limit', '12');
+
       const { data } = await patientAxios.get(`/api/discover/clinics?${params}`);
-      setClinics(data.data?.clinics || data.data || []);
+      const newClinics = data.data?.clinics || [];
+      const pagination = data.data?.pagination;
+
+      if (append) {
+        setClinics(prev => [...prev, ...newClinics]);
+      } else {
+        setClinics(newClinics);
+      }
+      setTotal(pagination?.total || newClinics.length);
+      setHasMore(pageNum < (pagination?.pages || 1));
     } catch {
-      setClinics([]);
+      if (!append) setClinics([]);
     } finally {
       setLoading(false);
     }
-  }, [query, city, treatment]);
+  }, [query, treatment, lat, lng, radiusKm]);
 
   useEffect(() => {
-    fetchClinics();
-  }, [fetchClinics]);
+    fetchClinics(page, page > 1);
+  }, [fetchClinics, page]);
 
-  const clearFilters = () => { setSearchVal(''); setQuery(''); setCity(''); setTreatment(''); };
-  const hasFilters = searchVal || city || treatment;
+  // Infinite scroll observer
+  useEffect(() => {
+    if (!loadMoreRef.current || !hasMore) return;
+
+    observerRef.current = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore && !loading) {
+          setPage(prev => prev + 1);
+        }
+      },
+      { threshold: 0.1 }
+    );
+
+    observerRef.current.observe(loadMoreRef.current);
+    return () => observerRef.current?.disconnect();
+  }, [hasMore, loading]);
+
+  const clearFilters = () => {
+    setSearchVal('');
+    setQuery('');
+    setTreatment('');
+    setRadiusKm(null);
+    setPage(1);
+  };
+
+  const hasFilters = searchVal || treatment || radiusKm;
+  const hasLocation = lat && lng;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900 mb-1">Find a Clinic</h1>
-        <p className="text-gray-500 text-sm">Search {clinics.length > 0 ? clinics.length : ''} clinics near you</p>
+    <div className="max-w-6xl mx-auto px-4 py-6">
+      {/* Header */}
+      <div className="flex items-end justify-between mb-5">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Find a Clinic</h1>
+          <p className="text-gray-500 text-sm mt-0.5">
+            {loading ? 'Searching...' : `${total} clinic${total !== 1 ? 's' : ''} found`}
+            {hasLocation && !loading && ' near you'}
+          </p>
+        </div>
+
+        {/* View Toggle */}
+        <div className="flex items-center bg-gray-100 rounded-xl p-1 gap-0.5">
+          <button
+            onClick={() => setViewMode('list')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+              viewMode === 'list' ? 'bg-white shadow-sm text-teal-700' : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            <List className="w-3.5 h-3.5" /> List
+          </button>
+          <button
+            onClick={() => setViewMode('map')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+              viewMode === 'map' ? 'bg-white shadow-sm text-teal-700' : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            <Map className="w-3.5 h-3.5" /> Map
+          </button>
+        </div>
       </div>
 
-      {/* Search & Filters */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-4 mb-6 shadow-sm">
-        <div className="flex flex-col md:flex-row gap-3">
-          {/* Search input */}
+      {/* Search Bar */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-3 mb-4 shadow-sm">
+        <div className="flex gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input
               value={searchVal}
               onChange={e => setSearchVal(e.target.value)}
-              placeholder="Search by clinic name or doctor..."
+              placeholder="Search clinics, doctors, or treatments..."
               className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
             />
           </div>
 
-          {/* City filter */}
-          <select
-            value={city}
-            onChange={e => setCity(e.target.value)}
-            className="px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white min-w-[140px]"
+          {/* Filter toggle (mobile) */}
+          <button
+            onClick={() => setShowFilters(!showFilters)}
+            className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
+              showFilters || hasFilters
+                ? 'bg-teal-50 border-teal-300 text-teal-700'
+                : 'border-gray-300 text-gray-500 hover:border-teal-400'
+            }`}
           >
-            <option value="">All Cities</option>
-            {cities.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-
-          {/* Treatment filter */}
-          <select
-            value={treatment}
-            onChange={e => setTreatment(e.target.value)}
-            className="px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white min-w-[160px]"
-          >
-            <option value="">All Specialties</option>
-            {treatments.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
-
-          {hasFilters && (
-            <button onClick={clearFilters} className="flex items-center gap-1.5 px-3 py-2.5 text-sm text-red-500 hover:bg-red-50 rounded-xl transition-colors border border-red-200">
-              <X className="w-4 h-4" /> Clear
-            </button>
-          )}
+            <SlidersHorizontal className="w-4 h-4" />
+            <span className="hidden sm:inline">Filters</span>
+          </button>
         </div>
+
+        {/* Expanded Filters */}
+        {showFilters && (
+          <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-gray-100">
+            {/* Treatment filter */}
+            <select
+              value={treatment}
+              onChange={e => setTreatment(e.target.value)}
+              className="px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
+            >
+              <option value="">All Specialties</option>
+              {treatments.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+
+            {/* Radius filter — only if location is available */}
+            {hasLocation && (
+              <div className="flex items-center gap-1 bg-gray-50 rounded-xl px-1 border border-gray-200">
+                {RADIUS_OPTIONS.map(opt => (
+                  <button
+                    key={opt.label}
+                    onClick={() => setRadiusKm(opt.value)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                      radiusKm === opt.value
+                        ? 'bg-teal-600 text-white shadow-sm'
+                        : 'text-gray-500 hover:text-gray-700'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {hasFilters && (
+              <button
+                onClick={clearFilters}
+                className="flex items-center gap-1 px-3 py-2 text-xs text-red-500 hover:bg-red-50 rounded-xl border border-red-200 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" /> Clear all
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Results */}
-      {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 text-teal-600 animate-spin" />
-        </div>
-      ) : clinics.length === 0 ? (
-        <div className="text-center py-20">
-          <Search className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <h3 className="font-semibold text-gray-700 mb-1">No clinics found</h3>
-          <p className="text-gray-400 text-sm">Try adjusting your search or filters</p>
-          {hasFilters && (
-            <button onClick={clearFilters} className="mt-4 text-teal-600 text-sm hover:underline">
-              Clear all filters
+      {/* Location Banner */}
+      {!hasLocation && !locationLoading && (
+        <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 mb-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm text-blue-700">
+            <LocateFixed className="w-4 h-4 shrink-0" />
+            <span>
+              {permissionDenied
+                ? 'Location access denied. Showing all clinics.'
+                : 'Allow location access to see clinics near you.'}
+            </span>
+          </div>
+          {!permissionDenied && (
+            <button
+              onClick={requestLocation}
+              className="shrink-0 px-3 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition-colors font-medium"
+            >
+              Allow
             </button>
           )}
         </div>
-      ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {clinics.map((clinic) => (
-            <Link
-              key={clinic._id}
-              to={`/clinics/${clinic.slug}`}
-              className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5 group"
-            >
-              {/* Clinic image or placeholder */}
-              <div className="h-40 bg-gradient-to-br from-teal-400 to-teal-600 relative overflow-hidden">
-                {clinic.images?.[0] ? (
-                  <img src={clinic.images[0]} alt={clinic.name} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <span className="text-4xl font-bold text-white/30">{clinic.name?.charAt(0)}</span>
-                  </div>
-                )}
-                {clinic.isPortalEnabled && (
-                  <div className="absolute top-3 right-3 bg-green-500 text-white text-xs px-2 py-0.5 rounded-full font-medium">
-                    Online Booking
-                  </div>
-                )}
-              </div>
+      )}
 
-              <div className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold text-gray-900 group-hover:text-teal-700 transition-colors line-clamp-1">
-                    {clinic.name}
-                  </h3>
-                  <ChevronRight className="w-4 h-4 text-gray-400 shrink-0 mt-0.5 group-hover:text-teal-600 transition-colors" />
-                </div>
-
-                {clinic.address?.city && (
-                  <p className="text-xs text-gray-400 flex items-center gap-1 mt-1">
-                    <MapPin className="w-3 h-3" />
-                    {clinic.address.city}
-                  </p>
-                )}
-
-                {clinic.treatments?.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mt-2">
-                    {clinic.treatments.slice(0, 3).map(t => (
-                      <span key={t} className="bg-teal-50 text-teal-700 text-xs px-2 py-0.5 rounded-full border border-teal-100">
-                        {t}
-                      </span>
-                    ))}
-                    {clinic.treatments.length > 3 && (
-                      <span className="text-xs text-gray-400">+{clinic.treatments.length - 3} more</span>
-                    )}
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
-                  {clinic.averageRating != null ? (
-                    <div className="flex items-center gap-1 text-sm">
-                      <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-                      <span className="font-medium text-gray-700">{clinic.averageRating.toFixed(1)}</span>
-                      <span className="text-gray-400 text-xs">({clinic.reviewCount || 0})</span>
-                    </div>
-                  ) : (
-                    <span className="text-xs text-gray-400">No reviews yet</span>
-                  )}
-                  <span className="text-xs text-teal-600 font-medium">View Details →</span>
-                </div>
-              </div>
-            </Link>
-          ))}
+      {/* Map View */}
+      {viewMode === 'map' && (
+        <div className="mb-6">
+          <ClinicMap clinics={clinics} patientLat={lat} patientLng={lng} />
         </div>
+      )}
+
+      {/* List View */}
+      {viewMode === 'list' && (
+        <>
+          {loading && page === 1 ? (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <ClinicSkeleton key={i} />
+              ))}
+            </div>
+          ) : clinics.length === 0 ? (
+            <div className="text-center py-20">
+              <Search className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+              <h3 className="font-semibold text-gray-700 mb-1">No clinics found</h3>
+              <p className="text-gray-400 text-sm mb-4">
+                {radiusKm
+                  ? `No clinics within ${radiusKm} km. Try expanding your search area.`
+                  : 'Try adjusting your search or filters'}
+              </p>
+              {hasFilters && (
+                <button onClick={clearFilters} className="text-teal-600 text-sm hover:underline font-medium">
+                  Clear all filters
+                </button>
+              )}
+              {radiusKm && (
+                <button
+                  onClick={() => setRadiusKm(null)}
+                  className="block mx-auto mt-2 text-blue-600 text-sm hover:underline"
+                >
+                  Search all distances
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {clinics.map(clinic => (
+                  <ClinicCard key={clinic._id} clinic={clinic} />
+                ))}
+              </div>
+
+              {/* Infinite scroll trigger */}
+              {hasMore && (
+                <div ref={loadMoreRef} className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 text-teal-600 animate-spin" />
+                </div>
+              )}
+
+              {!hasMore && clinics.length > 0 && (
+                <p className="text-center text-gray-400 text-sm py-8">
+                  You've seen all {total} clinics
+                </p>
+              )}
+            </>
+          )}
+        </>
       )}
     </div>
   );

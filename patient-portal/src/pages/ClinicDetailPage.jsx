@@ -206,10 +206,13 @@ export const ClinicDetailPage = () => {
           patientAxios.get(`/api/discover/clinics/${slug}/reviews`),
         ]);
         if (clinicRes.status === 'fulfilled' && clinicRes.value.data.success) {
-          setClinic(clinicRes.value.data.data);
+          const resData = clinicRes.value.data.data;
+          // API returns { clinic, doctors } — merge doctors into clinic object
+          setClinic({ ...resData.clinic, doctors: resData.doctors || [] });
         }
         if (reviewRes.status === 'fulfilled' && reviewRes.value.data.success) {
-          setReviews(reviewRes.value.data.data || []);
+          const revData = reviewRes.value.data.data;
+          setReviews(revData.reviews || revData || []);
         }
       } catch {
         // handled by empty state
@@ -245,8 +248,13 @@ export const ClinicDetailPage = () => {
     );
   }
 
-  const images = clinic.images || [];
+  // Images can be {url, key} objects or plain strings
+  const rawImages = clinic.images || [];
+  const images = rawImages.map(img => typeof img === 'string' ? img : img.url);
   const doctors = clinic.doctors || [];
+  const avgRating = clinic.ratingsCache?.averageRating;
+  const totalReviews = clinic.ratingsCache?.totalReviews || 0;
+  const acceptsBooking = clinic.bookingSettings?.acceptOnlineBookings;
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -303,11 +311,11 @@ export const ClinicDetailPage = () => {
                 </p>
               )}
             </div>
-            {clinic.averageRating != null && (
+            {avgRating > 0 && (
               <div className="text-center shrink-0">
-                <p className="text-2xl font-bold text-gray-900">{clinic.averageRating.toFixed(1)}</p>
-                <StarRating rating={clinic.averageRating} />
-                <p className="text-xs text-gray-400 mt-0.5">{clinic.reviewCount || 0} reviews</p>
+                <p className="text-2xl font-bold text-gray-900">{avgRating.toFixed(1)}</p>
+                <StarRating rating={avgRating} />
+                <p className="text-xs text-gray-400 mt-0.5">{totalReviews} reviews</p>
               </div>
             )}
           </div>
@@ -402,7 +410,7 @@ export const ClinicDetailPage = () => {
 
       {/* Sticky Book Button (mobile bottom bar) */}
       <div className="fixed bottom-0 left-0 right-0 sm:hidden bg-white border-t border-gray-200 p-4 z-30">
-        {clinic.isPortalEnabled ? (
+        {acceptsBooking ? (
           <button
             onClick={() => patient ? setShowBooking(true) : navigate('/login')}
             className="w-full py-3.5 bg-teal-600 text-white font-semibold rounded-2xl hover:bg-teal-700 transition-colors shadow-lg"
@@ -416,7 +424,7 @@ export const ClinicDetailPage = () => {
 
       {/* Desktop Book Button (inside page) */}
       <div className="hidden sm:block px-4 pb-8 -mt-4">
-        {clinic.isPortalEnabled ? (
+        {acceptsBooking ? (
           <button
             onClick={() => patient ? setShowBooking(true) : navigate('/login')}
             className="w-full py-3.5 bg-teal-600 text-white font-semibold rounded-2xl hover:bg-teal-700 transition-colors shadow-lg"
