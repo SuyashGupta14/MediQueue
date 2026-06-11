@@ -21,19 +21,24 @@ export const patientForgotPassword = async (req, res) => {
 
         const normalizedEmail = email.toLowerCase().trim();
 
-        // Find patient user specifically
-        const patient = await User.findOne({ 
-            email: normalizedEmail,
-            role: 'PATIENT'
-        });
+        const user = await User.findOne({ email: normalizedEmail });
 
-        if (!patient) {
-            // Return success anyway for security
+        if (!user) {
+            // Return success anyway for security if email doesn't exist at all
             return res.status(200).json({
                 success: true,
                 message: 'If that email address is registered, we have sent a 6-digit verification code.'
             });
         }
+
+        if (user.role !== 'PATIENT') {
+            return res.status(400).json({
+                success: false,
+                message: 'Email not registered'
+            });
+        }
+
+        const patient = user;
 
         // If user logged in using Google OAuth exclusively, prevent password reset
         if (patient.authProvider === 'google' && !patient.password) {

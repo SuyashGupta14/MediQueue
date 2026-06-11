@@ -15,6 +15,7 @@ import { ClinicSearchPage } from './pages/ClinicSearchPage';
 import { ClinicDetailPage } from './pages/ClinicDetailPage';
 import { MyAppointmentsPage } from './pages/MyAppointmentsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 
 function App() {
   return (
@@ -30,6 +31,7 @@ function App() {
           <Route path="/verify/:token" element={<VerifyTokenPage />} />
           <Route path="/clinics" element={<ClinicSearchPage />} />
           <Route path="/clinics/:slug" element={<ClinicDetailPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
           {/* Protected */}
           <Route
