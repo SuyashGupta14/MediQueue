@@ -58,12 +58,12 @@ export const Navbar = () => {
         <div className="hidden md:flex items-center gap-3">
           {patient ? (
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 text-sm text-gray-700">
+              <Link to="/profile" className="flex items-center gap-2 text-sm text-gray-700 hover:text-teal-700 transition-colors">
                 <div className="w-8 h-8 bg-teal-100 rounded-full flex items-center justify-center">
                   <User className="w-4 h-4 text-teal-600" />
                 </div>
                 <span className="font-medium">{patient.username || patient.name}</span>
-              </div>
+              </Link>
               <button
                 onClick={handleLogout}
                 className="flex items-center gap-2 px-3 py-2 text-sm text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
@@ -105,6 +105,7 @@ export const Navbar = () => {
           {navLink('/clinics', 'Find Clinics', Search)}
           {patient && navLink('/appointments', 'My Appointments', CalendarCheck)}
           {patient && navLink('/dashboard', 'Dashboard', Activity)}
+          {patient && navLink('/profile', 'My Profile', User)}
           {patient ? (
             <button
               onClick={handleLogout}

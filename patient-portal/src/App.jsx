@@ -14,6 +14,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ClinicSearchPage } from './pages/ClinicSearchPage';
 import { ClinicDetailPage } from './pages/ClinicDetailPage';
 import { MyAppointmentsPage } from './pages/MyAppointmentsPage';
+import { ProfilePage } from './pages/ProfilePage';
 
 function App() {
   return (
@@ -44,6 +45,14 @@ function App() {
             element={
               <PatientProtectedRoute>
                 <MyAppointmentsPage />
+              </PatientProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <PatientProtectedRoute>
+                <ProfilePage />
               </PatientProtectedRoute>
             }
           />
