@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Activity, Search, CalendarCheck, LogOut, Menu, X, User } from 'lucide-react';
+import { Activity, Search, CalendarCheck, LogOut, Menu, X, User, Home } from 'lucide-react';
 import { usePatientAuth } from '../contexts/PatientAuthContext';
 import toast from 'react-hot-toast';
 
@@ -47,8 +47,8 @@ export const Navbar = () => {
           </span>
         </Link>
 
-        {/* Desktop Nav */}
         <nav className="hidden md:flex items-center gap-1">
+          {!patient && navLink('/', 'Home', Home)}
           {navLink('/clinics', 'Find Clinics', Search)}
           {patient && navLink('/appointments', 'My Appointments', CalendarCheck)}
           {patient && navLink('/dashboard', 'Dashboard', Activity)}
@@ -102,6 +102,7 @@ export const Navbar = () => {
       {/* Mobile menu */}
       {mobileOpen && (
         <div className="md:hidden border-t border-gray-200 bg-white px-4 py-3 space-y-1">
+          {!patient && navLink('/', 'Home', Home)}
           {navLink('/clinics', 'Find Clinics', Search)}
           {patient && navLink('/appointments', 'My Appointments', CalendarCheck)}
           {patient && navLink('/dashboard', 'Dashboard', Activity)}
