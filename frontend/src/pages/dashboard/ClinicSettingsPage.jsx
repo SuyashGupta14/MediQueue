@@ -6,6 +6,27 @@ import { Settings, Save, AlertCircle, CheckCircle2, Clock, MapPin, Phone, Globe 
 import axios from '../../utils/axios';
 import { PatientPortalTab } from '../../components/settings/PatientPortalTab';
 import { GoogleMap, useJsApiLoader, MarkerF } from '@react-google-maps/api';
+import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+
+// Fix default Leaflet marker icon
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+});
+
+// Leaflet click handler for setting clinic pin
+const ClinicMapClickHandler = ({ onLocationSet }) => {
+  useMapEvents({
+    click(e) {
+      onLocationSet(e.latlng.lat, e.latlng.lng);
+    },
+  });
+  return null;
+};
 
 export const ClinicSettingsPage = () => {
     const { user } = useAuth();
@@ -82,6 +103,69 @@ export const ClinicSettingsPage = () => {
                 alert('Could not pinpoint address on map: ' + status);
             }
         });
+    };
+
+    const handleNominatimGeocode = async () => {
+        const addressStr = `${formData.address.street || ''}, ${formData.address.city || ''}, ${formData.address.state || ''}, ${formData.address.pincode || ''}`;
+        if (!addressStr.trim() || addressStr === ', , , ') {
+            alert('Please enter an address first to fetch coordinates.');
+            return;
+        }
+
+        setGeocoding(true);
+        try {
+            const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(addressStr)}`);
+            const data = await response.json();
+            
+            if (data && data.length > 0) {
+                const newLat = parseFloat(data[0].lat);
+                const newLng = parseFloat(data[0].lon);
+                
+                setFormData(prev => ({
+                    ...prev,
+                    latitude: newLat,
+                    longitude: newLng
+                }));
+                setMapCenter({ lat: newLat, lng: newLng });
+                alert('Coordinates fetched successfully from OpenStreetMap!');
+            } else {
+                alert('Could not find this address. Try being more specific (e.g. including City and State).');
+            }
+        } catch (err) {
+            console.error('Nominatim error:', err);
+            alert('Geocoding service unavailable. Please enter coordinates manually.');
+        } finally {
+            setGeocoding(false);
+        }
+    };
+
+    const handleGPSDetect = () => {
+        if (!navigator.geolocation) {
+            alert('Geolocation is not supported by your browser');
+            return;
+        }
+        setGeocoding(true);
+        navigator.geolocation.getCurrentPosition((position) => {
+            setGeocoding(false);
+            setFormData(prev => ({
+                ...prev,
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude
+            }));
+            setMapCenter({ lat: position.coords.latitude, lng: position.coords.longitude });
+        }, (error) => {
+            setGeocoding(false);
+            alert('Failed to get GPS location. Please ensure location permissions are granted.');
+        });
+    };
+
+    const handleLeafletMapClick = (newLat, newLng) => {
+        setFormData(prev => ({
+            ...prev,
+            latitude: newLat,
+            longitude: newLng
+        }));
+        setMapCenter({ lat: newLat, lng: newLng });
     };
 
     useEffect(() => {
@@ -330,21 +414,51 @@ export const ClinicSettingsPage = () => {
 
                                     {!isApiKeyConfigured ? (
                                         <div className="space-y-4">
-                                            <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm">
-                                                <div className="flex gap-2 items-start">
-                                                    <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
-                                                    <div>
-                                                        <p className="font-semibold">Interactive Map Disabled</p>
-                                                        <p className="mt-1">
-                                                            To use the visual map pin picker and address geocoder, please configure a Google Maps API Key in your frontend environment variables:
-                                                        </p>
-                                                        <code className="block mt-2 bg-amber-100 p-2 rounded text-xs select-all">
-                                                            VITE_GOOGLE_MAPS_API_KEY=your_actual_key
-                                                        </code>
-                                                    </div>
-                                                </div>
+                                            <div className="flex flex-wrap gap-3 items-center">
+                                                <button
+                                                    type="button"
+                                                    onClick={handleNominatimGeocode}
+                                                    disabled={geocoding}
+                                                    className="px-4 py-2 text-sm font-medium text-white bg-teal-600 rounded-lg hover:bg-teal-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+                                                >
+                                                    {geocoding ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <MapPin className="w-4 h-4" />}
+                                                    Fetch from Address
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleGPSDetect}
+                                                    disabled={geocoding}
+                                                    className="px-4 py-2 text-sm font-medium text-teal-700 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 transition-colors disabled:opacity-50 flex items-center gap-2"
+                                                >
+                                                    <MapPin className="w-4 h-4" />
+                                                    Detect Current GPS
+                                                </button>
+                                                <span className="text-xs text-gray-500 font-mono ml-auto">
+                                                    {formData.latitude.toFixed(6)}, {formData.longitude.toFixed(6)}
+                                                </span>
                                             </div>
-                                            <div className="grid grid-cols-2 gap-4">
+
+                                            {/* Interactive Leaflet Map */}
+                                            <div className="h-72 w-full rounded-xl overflow-hidden border border-gray-200 shadow-inner">
+                                                <MapContainer
+                                                    center={[formData.latitude || 22.7196, formData.longitude || 75.8577]}
+                                                    zoom={formData.latitude ? 15 : 5}
+                                                    style={{ height: '100%', width: '100%' }}
+                                                    key={`clinic-${mapCenter.lat}-${mapCenter.lng}`}
+                                                >
+                                                    <TileLayer
+                                                        attribution='&copy; OpenStreetMap'
+                                                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                                                    />
+                                                    <ClinicMapClickHandler onLocationSet={handleLeafletMapClick} />
+                                                    {formData.latitude !== 0 && formData.longitude !== 0 && (
+                                                        <Marker position={[formData.latitude, formData.longitude]} />
+                                                    )}
+                                                </MapContainer>
+                                            </div>
+                                            <p className="text-xs text-gray-400 text-center">Click on the map to place your clinic pin, or use the buttons above</p>
+
+                                            <div className="grid grid-cols-2 gap-4 pt-2">
                                                 <div>
                                                     <label className="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
                                                     <input 

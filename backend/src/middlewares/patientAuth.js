@@ -10,7 +10,7 @@ import User from '../models/userModel.js';
  */
 export const verifyPatient = async (req, res, next) => {
     try {
-        const token = req.cookies.token;
+        const token = req.cookies.patient_token;
 
         if (!token) {
             return res.status(401).json({

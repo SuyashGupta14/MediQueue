@@ -14,7 +14,7 @@ const issuePatientCookie = (res, user) => {
 
     const token = jwt.sign(tokenData, process.env.TOKEN_SECRET, { expiresIn: '7d' });
 
-    res.cookie('token', token, {
+    res.cookie('patient_token', token, {
         httpOnly: true,
         secure:   process.env.NODE_ENV === 'production',
         sameSite: 'lax',

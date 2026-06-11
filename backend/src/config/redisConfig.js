@@ -27,6 +27,11 @@ client.on('error', (err) => {
  * Fails gracefully if Redis is unavailable.
  */
 export const connectRedis = async () => {
+    if (process.env.DISABLE_REDIS === 'true') {
+        console.log('Redis is disabled via environment variable. Falling back to MongoDB entirely.');
+        return;
+    }
+    
     try {
         await client.connect();
         console.log('Redis connected successfully');

@@ -15,6 +15,14 @@ export const verifyToken = async (req, res, next) => {
 
         const decoded = jwt.verify(token, process.env.TOKEN_SECRET);
         
+        // Reject patient tokens — patients must use patient-specific routes
+        if (decoded.role === 'PATIENT') {
+            return res.status(403).json({
+                success: false,
+                message: 'Access denied. This portal is for clinic staff only.'
+            });
+        }
+
         // Fetch the user from the database to ensure they haven't been deleted or deactivated
         const user = await User.findById(decoded.id);
         

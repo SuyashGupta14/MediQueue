@@ -51,20 +51,35 @@ export const createRequest = async (req, res) => {
         }
 
         // Validate date (today or tomorrow)
-        const dateObj = new Date(preferredDate);
         const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const todayStr = toLocalDateStr(today);
         const tomorrow = new Date(today);
         tomorrow.setDate(tomorrow.getDate() + 1);
+        const tomorrowStr = toLocalDateStr(tomorrow);
 
-        if (dateObj.getTime() !== today.getTime() && dateObj.getTime() !== tomorrow.getTime()) {
+        // preferredDate comes as "YYYY-MM-DD" string from frontend
+        if (preferredDate !== todayStr && preferredDate !== tomorrowStr) {
             return res.status(400).json({ success: false, message: 'Appointments can only be booked for today or tomorrow' });
         }
+
+        // Build a proper local-midnight date object for DB storage
+        const [year, month, day] = preferredDate.split('-').map(Number);
+        const dateObj = new Date(year, month - 1, day, 0, 0, 0, 0);
 
         // Validate slot capacity
         const slotConfig = clinic.bookingSettings.slots.find(s => s.label === slot.label);
         if (!slotConfig) {
             return res.status(400).json({ success: false, message: 'Invalid slot label' });
+        }
+
+        // Reject past slots for today
+        if (preferredDate === todayStr && slotConfig.end) {
+            const now = new Date();
+            const [endH, endM] = slotConfig.end.split(':').map(Number);
+            const slotEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), endH, endM, 0);
+            if (now >= slotEnd) {
+                return res.status(400).json({ success: false, message: `The ${slot.label} slot has already ended for today` });
+            }
         }
 
         const capacityQuery = {
@@ -210,6 +225,7 @@ export const getMyRequests = async (req, res) => {
         const requests = await AppointmentRequest.find({ patientId: req.user.id })
             .populate('clinicId', 'name address.city contact')
             .populate('doctorId', 'username')
+            .populate('tokenId', 'tokenNumber trackingSlug trackingLink status')
             .sort({ createdAt: -1 });
 
         res.status(200).json({ success: true, data: requests });

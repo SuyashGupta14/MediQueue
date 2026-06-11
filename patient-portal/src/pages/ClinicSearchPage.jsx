@@ -2,11 +2,32 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search, MapPin, Star, ChevronRight, X, Map, List,
-  Navigation, Loader2, SlidersHorizontal, LocateFixed
+  Navigation, Loader2, SlidersHorizontal, LocateFixed, MapPinned, Crosshair
 } from 'lucide-react';
+import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import patientAxios from '../utils/axios';
 import { useLocation } from '../hooks/useLocation';
 import { ClinicMap } from '../components/ClinicMap';
+
+// Fix default Leaflet marker icon
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+});
+
+// ── Mini Map Click Handler ──────────────────────────────────────────────────
+const LocationPickerMap = ({ onLocationSelect }) => {
+  useMapEvents({
+    click(e) {
+      onLocationSelect(e.latlng.lat, e.latlng.lng);
+    },
+  });
+  return null;
+};
 
 const RADIUS_OPTIONS = [
   { label: '2 km', value: 2 },
@@ -115,7 +136,7 @@ const ClinicCard = ({ clinic }) => {
 
 // ── Main Page ───────────────────────────────────────────────────────────────
 export const ClinicSearchPage = () => {
-  const { lat, lng, loading: locationLoading, error: locationError, permissionDenied, requestLocation } = useLocation();
+  const { lat, lng, locationLabel, loading: locationLoading, error: locationError, permissionDenied, requestLocation, setManualLocation } = useLocation();
 
   const [clinics, setClinics] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -131,6 +152,47 @@ export const ClinicSearchPage = () => {
   const [hasMore, setHasMore] = useState(false);
   const observerRef = useRef(null);
   const loadMoreRef = useRef(null);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
+  const [locationSearch, setLocationSearch] = useState('');
+  const [locationSearching, setLocationSearching] = useState(false);
+
+  // Search for a location by address using Nominatim
+  const handleLocationSearch = async () => {
+    if (!locationSearch.trim()) return;
+    setLocationSearching(true);
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(locationSearch)}`);
+      const data = await res.json();
+      if (data && data.length > 0) {
+        const newLat = parseFloat(data[0].lat);
+        const newLng = parseFloat(data[0].lon);
+        const label = data[0].display_name?.split(',').slice(0, 2).join(',') || locationSearch;
+        setManualLocation(newLat, newLng, label);
+        setShowLocationPicker(false);
+        setLocationSearch('');
+      } else {
+        alert('Location not found. Try a different city or address.');
+      }
+    } catch {
+      alert('Failed to search location. Please try again.');
+    } finally {
+      setLocationSearching(false);
+    }
+  };
+
+  // Handle mini map click to set location
+  const handleMapLocationSelect = async (newLat, newLng) => {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${newLat}&lon=${newLng}`);
+      const data = await res.json();
+      const label = data.address ? 
+        [data.address.city || data.address.town || data.address.village, data.address.state].filter(Boolean).join(', ') :
+        `${newLat.toFixed(4)}, ${newLng.toFixed(4)}`;
+      setManualLocation(newLat, newLng, label);
+    } catch {
+      setManualLocation(newLat, newLng);
+    }
+  };
 
   // Load treatment options
   useEffect(() => {
@@ -142,7 +204,7 @@ export const ClinicSearchPage = () => {
     const handler = setTimeout(() => {
       setQuery(searchVal);
       setPage(1);
-    }, 400);
+    }, 800);
     return () => clearTimeout(handler);
   }, [searchVal]);
 
@@ -320,27 +382,87 @@ export const ClinicSearchPage = () => {
         )}
       </div>
 
-      {/* Location Banner */}
-      {!hasLocation && !locationLoading && (
-        <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 mb-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm text-blue-700">
-            <LocateFixed className="w-4 h-4 shrink-0" />
-            <span>
-              {permissionDenied
-                ? 'Location access denied. Showing all clinics.'
-                : 'Allow location access to see clinics near you.'}
-            </span>
+      {/* Location Bar */}
+      <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 mb-4 shadow-sm">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm">
+            <MapPinned className="w-4 h-4 text-teal-600 shrink-0" />
+            {hasLocation ? (
+              <span className="text-gray-700">
+                Searching near: <span className="font-medium text-teal-700">{locationLabel || 'Your location'}</span>
+              </span>
+            ) : (
+              <span className="text-gray-500">
+                {permissionDenied ? 'Location denied — set manually or search by city' : 'Set your location to see nearby clinics'}
+              </span>
+            )}
           </div>
-          {!permissionDenied && (
+          <div className="flex items-center gap-2">
             <button
-              onClick={requestLocation}
-              className="shrink-0 px-3 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition-colors font-medium"
+              onClick={() => requestLocation(true)}
+              disabled={locationLoading}
+              className="shrink-0 px-2.5 py-1.5 text-xs font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors flex items-center gap-1 disabled:opacity-50"
+              title="Use GPS"
             >
-              Allow
+              {locationLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Crosshair className="w-3.5 h-3.5" />}
+              {locationLoading ? 'Locating...' : 'GPS'}
             </button>
-          )}
+            <button
+              onClick={() => setShowLocationPicker(!showLocationPicker)}
+              className={`shrink-0 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1 ${
+                showLocationPicker ? 'bg-teal-100 text-teal-700 border border-teal-300' : 'bg-teal-50 text-teal-600 hover:bg-teal-100 border border-teal-200'
+              }`}
+            >
+              <MapPin className="w-3.5 h-3.5" /> Change
+            </button>
+          </div>
         </div>
-      )}
+
+        {/* Expanded Location Picker */}
+        {showLocationPicker && (
+          <div className="mt-3 pt-3 border-t border-gray-100 space-y-3">
+            {/* Address search */}
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  value={locationSearch}
+                  onChange={e => setLocationSearch(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && handleLocationSearch()}
+                  placeholder="Type a city or address (e.g. Mumbai, Delhi, Indore)..."
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                />
+              </div>
+              <button
+                onClick={handleLocationSearch}
+                disabled={locationSearching || !locationSearch.trim()}
+                className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+              >
+                {locationSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <MapPin className="w-4 h-4" />}
+                Set
+              </button>
+            </div>
+
+            {/* Mini Map — click to set location */}
+            <div className="rounded-xl overflow-hidden border border-gray-200" style={{ height: '200px' }}>
+              <MapContainer
+                center={[lat || 22.7196, lng || 75.8577]}
+                zoom={5}
+                style={{ height: '100%', width: '100%' }}
+                key={`picker-${lat}-${lng}`}
+              >
+                <TileLayer
+                  attribution='&copy; OpenStreetMap'
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                />
+                <LocationPickerMap onLocationSelect={handleMapLocationSelect} />
+                {hasLocation && <Marker position={[lat, lng]} />}
+              </MapContainer>
+            </div>
+            <p className="text-xs text-gray-400 text-center">Click anywhere on the map to set your location</p>
+          </div>
+        )}
+      </div>
 
       {/* Map View */}
       {viewMode === 'map' && (

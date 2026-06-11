@@ -46,7 +46,7 @@ export const DashboardPage = () => {
           }
         }
         if (apptRes.status === 'fulfilled' && apptRes.value.data.success) {
-          setAppointments(apptRes.value.data.data.requests || []);
+          setAppointments(apptRes.value.data.data || []);
         }
       } finally {
         setLoading(false);
@@ -168,7 +168,7 @@ export const DashboardPage = () => {
                     <p className="font-medium text-gray-800 text-sm">{appt.clinicId?.name || 'Clinic'}</p>
                     <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
                       <Clock className="w-3 h-3" />
-                      {new Date(appt.preferredDate).toLocaleDateString()} · {appt.preferredSlot}
+                      {new Date(appt.preferredDate).toLocaleDateString()} · {appt.slot?.label || appt.preferredSlot}
                     </p>
                   </div>
                 </div>

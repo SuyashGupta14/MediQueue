@@ -9,7 +9,7 @@ import patientAxios from '../utils/axios';
 import { usePatientAuth } from '../contexts/PatientAuthContext';
 import toast from 'react-hot-toast';
 
-const SLOTS = ['Morning', 'Afternoon', 'Evening'];
+
 
 const StarRating = ({ rating }) => (
   <div className="flex items-center gap-0.5">
@@ -24,19 +24,58 @@ const StarRating = ({ rating }) => (
 
 // ── Booking Modal ──────────────────────────────────────────────────────────────
 const BookingModal = ({ clinic, doctors, onClose, onSuccess }) => {
+  // Get slots from clinic config, fallback to defaults
+  const clinicSlots = clinic.bookingSettings?.slots?.length > 0
+    ? clinic.bookingSettings.slots
+    : [{ label: 'Morning', start: '09:00', end: '13:00' }, { label: 'Evening', start: '16:00', end: '20:00' }];
+
   const [form, setForm] = useState({
     doctorId: '',
     preferredDate: '',
-    preferredSlot: 'Morning',
+    preferredSlot: clinicSlots[0]?.label || 'Morning',
     reason: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Minimum date = tomorrow
-  const minDate = new Date();
-  minDate.setDate(minDate.getDate() + 1);
-  const minDateStr = minDate.toISOString().split('T')[0];
+  // Date limits: today to tomorrow
+  const todayStr = new Date().toISOString().split('T')[0];
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const maxDateStr = tomorrow.toISOString().split('T')[0];
+
+  // Check if a slot has passed (only relevant for today)
+  const isSlotPast = (slot) => {
+    if (form.preferredDate !== todayStr) return false;
+    if (!slot.end) return false;
+    const now = new Date();
+    const [endH, endM] = slot.end.split(':').map(Number);
+    const slotEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), endH, endM, 0);
+    return now >= slotEnd;
+  };
+
+  // When date changes, auto-select first available slot
+  const handleDateChange = (newDate) => {
+    const updatedForm = { ...form, preferredDate: newDate };
+    // Check if current slot is past for the new date
+    if (newDate === todayStr) {
+      const currentSlotConfig = clinicSlots.find(s => s.label === form.preferredSlot);
+      if (currentSlotConfig && isSlotPastForDate(currentSlotConfig, newDate)) {
+        const firstAvailable = clinicSlots.find(s => !isSlotPastForDate(s, newDate));
+        if (firstAvailable) updatedForm.preferredSlot = firstAvailable.label;
+      }
+    }
+    setForm(updatedForm);
+  };
+
+  const isSlotPastForDate = (slot, dateStr) => {
+    if (dateStr !== todayStr) return false;
+    if (!slot.end) return false;
+    const now = new Date();
+    const [endH, endM] = slot.end.split(':').map(Number);
+    const slotEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), endH, endM, 0);
+    return now >= slotEnd;
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -48,7 +87,7 @@ const BookingModal = ({ clinic, doctors, onClose, onSuccess }) => {
         clinicId: clinic._id,
         doctorId: form.doctorId || undefined,
         preferredDate: form.preferredDate,
-        preferredSlot: form.preferredSlot,
+        slot: { label: form.preferredSlot },
         reason: form.reason,
       });
       if (data.success) {
@@ -73,29 +112,31 @@ const BookingModal = ({ clinic, doctors, onClose, onSuccess }) => {
       <div className="relative w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
         {/* Handle bar (mobile) */}
         <div className="flex justify-center pt-3 pb-1 sm:hidden">
-          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+          <div className="w-10 h-1 rounded-full bg-gray-300" />
         </div>
 
         <div className="p-6">
-          <div className="flex items-center justify-between mb-5">
+          {/* Header */}
+          <div className="flex items-start justify-between mb-6">
             <div>
-              <h2 className="text-lg font-bold text-gray-900">Book Appointment</h2>
-              <p className="text-sm text-gray-500">{clinic.name}</p>
+              <h2 className="text-xl font-bold text-gray-900">Book Appointment</h2>
+              <p className="text-sm text-gray-500 mt-0.5">{clinic.name}</p>
             </div>
-            <button onClick={onClose} className="p-2 rounded-xl hover:bg-gray-100 transition-colors">
-              <X className="w-5 h-5 text-gray-500" />
+            <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
+              <X className="w-5 h-5 text-gray-400" />
             </button>
           </div>
 
+          {/* Error */}
           {error && (
-            <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 rounded-xl px-3 py-2.5 mb-4 text-sm">
+            <div className="flex items-center gap-2 p-3 bg-red-50 text-red-600 rounded-xl text-sm mb-4 border border-red-200">
               <AlertCircle className="w-4 h-4 shrink-0" />
               {error}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Doctor (optional) */}
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Doctor */}
             {doctors?.length > 0 && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -123,9 +164,10 @@ const BookingModal = ({ clinic, doctors, onClose, onSuccess }) => {
                 <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input
                   type="date"
-                  min={minDateStr}
+                  min={todayStr}
+                  max={maxDateStr}
                   value={form.preferredDate}
-                  onChange={e => setForm({ ...form, preferredDate: e.target.value })}
+                  onChange={e => handleDateChange(e.target.value)}
                   required
                   className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
@@ -135,21 +177,29 @@ const BookingModal = ({ clinic, doctors, onClose, onSuccess }) => {
             {/* Time Slot */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Preferred Time</label>
-              <div className="grid grid-cols-3 gap-2">
-                {SLOTS.map(slot => (
-                  <button
-                    key={slot}
-                    type="button"
-                    onClick={() => setForm({ ...form, preferredSlot: slot })}
-                    className={`py-2.5 rounded-xl text-sm font-medium border transition-all ${
-                      form.preferredSlot === slot
-                        ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
-                        : 'bg-white text-gray-600 border-gray-300 hover:border-teal-400 hover:text-teal-600'
-                    }`}
-                  >
-                    {slot}
-                  </button>
-                ))}
+              <div className={`grid gap-2`} style={{ gridTemplateColumns: `repeat(${clinicSlots.length}, 1fr)` }}>
+                {clinicSlots.map(slot => {
+                  const past = isSlotPast(slot);
+                  return (
+                    <button
+                      key={slot.label}
+                      type="button"
+                      disabled={past}
+                      onClick={() => setForm({ ...form, preferredSlot: slot.label })}
+                      className={`py-2.5 rounded-xl text-sm font-medium border transition-all ${
+                        past
+                          ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed line-through'
+                          : form.preferredSlot === slot.label
+                            ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                            : 'bg-white text-gray-600 border-gray-300 hover:border-teal-400 hover:text-teal-600'
+                      }`}
+                      title={past ? `${slot.label} slot ended at ${slot.end}` : `${slot.start} – ${slot.end}`}
+                    >
+                      {slot.label}
+                      {past && <span className="block text-xs font-normal">Ended</span>}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
