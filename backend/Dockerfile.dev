@@ -1,0 +1,16 @@
+FROM node:20-alpine
+
+WORKDIR /usr/src/app
+
+COPY package*.json ./
+
+# Install all dependencies (development & production)
+RUN npm install
+
+COPY . .
+
+EXPOSE 5000
+
+ENV NODE_ENV=development
+
+CMD ["npm", "run", "dev"]

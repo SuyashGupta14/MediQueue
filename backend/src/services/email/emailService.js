@@ -11,18 +11,48 @@ let transporter = null;
 const getTransporter = () => {
     if (transporter) return transporter;
 
+    const smtpUser = process.env.SMTP_USER?.trim();
+    const smtpPass = process.env.SMTP_PASS?.trim();
+
+    if (!smtpUser || !smtpPass) {
+        console.warn('\n==================================================');
+        console.warn('⚠️  [SMTP] Credentials missing or empty.');
+        console.warn('⚠️  Email sending will be SIMULATED (logged to console).');
+        console.warn('==================================================\n');
+
+        // Return a mock transporter that simulates sending by logging to the console
+        transporter = {
+            sendMail: async (mailOptions) => {
+                console.log('\n==================================================');
+                console.log('📧 [SIMULATED EMAIL DELIVERY]');
+                console.log(`From:    ${mailOptions.from}`);
+                console.log(`To:      ${mailOptions.to}`);
+                console.log(`Subject: ${mailOptions.subject}`);
+                console.log('--------------------------------------------------');
+                // Output raw text or HTML preview
+                console.log(mailOptions.html || mailOptions.text);
+                console.log('==================================================\n');
+
+                return {
+                    messageId: `simulated-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`
+                };
+            }
+        };
+        return transporter;
+    }
+
     console.log('Creating email transporter...');
-    console.log('SMTP_HOST:', process.env.SMTP_HOST);
-    console.log('SMTP_USER:', process.env.SMTP_USER);
-    console.log('SMTP_PASS length:', process.env.SMTP_PASS?.length);
+    console.log('SMTP_HOST:', process.env.SMTP_HOST || 'smtp.gmail.com');
+    console.log('SMTP_USER:', smtpUser);
+    console.log('SMTP_PASS length:', smtpPass.length);
 
     transporter = nodemailer.createTransport({
         host: process.env.SMTP_HOST || 'smtp.gmail.com',
         port: parseInt(process.env.SMTP_PORT) || 587,
         secure: process.env.SMTP_SECURE === 'true',
         auth: {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASS
+            user: smtpUser,
+            pass: smtpPass
         }
     });
 
@@ -41,7 +71,7 @@ export const sendVerificationEmail = async (email, token, ownerName) => {
     console.log('Verification URL:', verificationUrl);
 
     const mailOptions = {
-        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        from: `"MediQ" <${process.env.SMTP_USER || 'noreply@mediqueue.com'}>`,
         to: email,
         subject: 'Verify Your MediQ Account',
         html: `
@@ -105,7 +135,7 @@ export const sendWelcomeEmail = async (email, ownerName, clinicName) => {
     const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/login`;
 
     const mailOptions = {
-        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        from: `"MediQ" <${process.env.SMTP_USER || 'noreply@mediqueue.com'}>`,
         to: email,
         subject: `Welcome to MediQ, ${clinicName}!`,
         html: `
@@ -155,7 +185,7 @@ export const sendWelcomeEmail = async (email, ownerName, clinicName) => {
  */
 export const sendInvitationEmail = async ({ to, name, role, clinicName, tempPassword, loginUrl }) => {
     const mailOptions = {
-        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        from: `"MediQ" <${process.env.SMTP_USER || 'noreply@mediqueue.com'}>`,
         to,
         subject: `You're Invited to Join ${clinicName} on MediQ`,
         html: `
@@ -212,7 +242,7 @@ export const sendInvitationEmail = async ({ to, name, role, clinicName, tempPass
  */
 export const sendTrackingLinkEmail = async ({ to, patientName, tokenNumber, trackingLink, clinicName, doctorName }) => {
     const mailOptions = {
-        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        from: `"MediQ" <${process.env.SMTP_USER || 'noreply@mediqueue.com'}>`,
         to,
         subject: `Your Queue Token #${tokenNumber} - Track Your Position`,
         html: `
@@ -278,8 +308,13 @@ export const sendTrackingLinkEmail = async ({ to, patientName, tokenNumber, trac
 export const sendPatientVerificationEmail = async (email, token, patientName) => {
     const verificationUrl = `${process.env.PATIENT_PORTAL_URL || 'http://localhost:5174'}/verify/${token}`;
 
+    console.log('=== PATIENT EMAIL DEBUG ===');
+    console.log('Sending to:', email);
+    console.log('Patient name:', patientName);
+    console.log('Verification URL:', verificationUrl);
+
     const mailOptions = {
-        from: `"MediQueue" <${process.env.SMTP_USER}>`,
+        from: `"MediQueue" <${process.env.SMTP_USER || 'noreply@mediqueue.com'}>`,
         to: email,
         subject: 'Verify Your MediQueue Patient Account',
         html: `
@@ -341,7 +376,7 @@ export const sendPatientVerificationEmail = async (email, token, patientName) =>
  */
 export const sendResetPasswordEmail = async (email, otp, name) => {
     const mailOptions = {
-        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        from: `"MediQ" <${process.env.SMTP_USER || 'noreply@mediqueue.com'}>`,
         to: email,
         subject: 'Your MediQ Password Reset OTP',
         html: `
@@ -378,6 +413,11 @@ export const sendResetPasswordEmail = async (email, otp, name) => {
         `
     };
 
+    console.log('=== CLINIC OWNER OTP DEBUG ===');
+    console.log('Sending to:', email);
+    console.log('Owner name:', name);
+    console.log('OTP Code:', otp);
+
     try {
         const emailTransporter = getTransporter();
         const info = await emailTransporter.sendMail(mailOptions);
@@ -394,7 +434,7 @@ export const sendResetPasswordEmail = async (email, otp, name) => {
  */
 export const sendPatientResetPasswordEmail = async (email, otp, name) => {
     const mailOptions = {
-        from: `"MediQueue" <${process.env.SMTP_USER}>`,
+        from: `"MediQueue" <${process.env.SMTP_USER || 'noreply@mediqueue.com'}>`,
         to: email,
         subject: 'Your MediQueue Patient Password Reset OTP',
         html: `
@@ -431,6 +471,11 @@ export const sendPatientResetPasswordEmail = async (email, otp, name) => {
         `
     };
 
+    console.log('=== PATIENT OTP DEBUG ===');
+    console.log('Sending to:', email);
+    console.log('Patient name:', name);
+    console.log('OTP Code:', otp);
+
     try {
         const emailTransporter = getTransporter();
         const info = await emailTransporter.sendMail(mailOptions);
@@ -449,7 +494,7 @@ export const sendSubscriptionExpiredEmail = async (email, ownerName, clinicName)
     const pricingUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/pricing`;
 
     const mailOptions = {
-        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        from: `"MediQ" <${process.env.SMTP_USER || 'noreply@mediqueue.com'}>`,
         to: email,
         subject: `⚠️ Your MediQ Subscription for ${clinicName} has Expired`,
         html: `
@@ -520,7 +565,7 @@ export const sendSubscriptionExpiringSoonEmail = async (email, ownerName, clinic
     });
 
     const mailOptions = {
-        from: `"MediQ" <${process.env.SMTP_USER}>`,
+        from: `"MediQ" <${process.env.SMTP_USER || 'noreply@mediqueue.com'}>`,
         to: email,
         subject: `⚠️ Notice: Your MediQ Subscription expires in ${daysRemaining} day${daysRemaining === 1 ? '' : 's'}`,
         html: `

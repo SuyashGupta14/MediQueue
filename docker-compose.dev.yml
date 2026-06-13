@@ -1,0 +1,97 @@
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: mediqueue-db-dev
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data-dev:/data/db
+    restart: unless-stopped
+    networks:
+      - mediqueue-network-dev
+
+  redis:
+    image: redis:7-alpine
+    container_name: mediqueue-cache-dev
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data-dev:/data
+    restart: unless-stopped
+    networks:
+      - mediqueue-network-dev
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: mediqueue-backend-dev
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./backend:/usr/src/app
+      - /usr/src/app/node_modules
+    environment:
+      - PORT=5000
+      - MONGO_URI=mongodb://mongodb:27017/mediqueue
+      - REDIS_URL=redis://redis:6379
+      - TOKEN_SECRET=your_super_secret_key_here_replace_with_random_string
+      - NODE_ENV=development
+      - FRONTEND_URL=http://localhost:5173
+      - PATIENT_PORTAL_URL=http://localhost:5174
+      # SMTP & Google OAuth configuration variables can be passed here or in a local .env file
+      - SMTP_HOST=smtp.gmail.com
+      - SMTP_PORT=587
+      - SMTP_USER=
+      - SMTP_PASS=
+      - SMTP_SECURE=false
+    depends_on:
+      - mongodb
+      - redis
+    restart: unless-stopped
+    networks:
+      - mediqueue-network-dev
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: mediqueue-frontend-dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/usr/src/app
+      - /usr/src/app/node_modules
+    environment:
+      - VITE_API_URL=http://localhost:5000
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - mediqueue-network-dev
+
+  patient-portal:
+    build:
+      context: ./patient-portal
+      dockerfile: Dockerfile.dev
+    container_name: mediqueue-patient-portal-dev
+    ports:
+      - "5174:5174"
+    volumes:
+      - ./patient-portal:/usr/src/app
+      - /usr/src/app/node_modules
+    environment:
+      - VITE_API_URL=http://localhost:5000
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - mediqueue-network-dev
+
+networks:
+  mediqueue-network-dev:
+    driver: bridge
+
+volumes:
+  mongo-data-dev:
+  redis-data-dev:

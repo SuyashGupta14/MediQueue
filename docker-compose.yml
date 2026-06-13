@@ -1,0 +1,88 @@
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: mediqueue-db
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    restart: unless-stopped
+    networks:
+      - mediqueue-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: mediqueue-cache
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    networks:
+      - mediqueue-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mediqueue-backend
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - MONGO_URI=mongodb://mongodb:27017/mediqueue
+      - REDIS_URL=redis://redis:6379
+      - TOKEN_SECRET=your_super_secret_key_here_replace_with_random_string
+      - NODE_ENV=production
+      - FRONTEND_URL=http://localhost:5173
+      - PATIENT_PORTAL_URL=http://localhost:5174
+      # Standard SMTP settings (can be overridden as needed)
+      - SMTP_HOST=smtp.gmail.com
+      - SMTP_PORT=587
+      - SMTP_USER=
+      - SMTP_PASS=
+      - SMTP_SECURE=false
+    depends_on:
+      - mongodb
+      - redis
+    restart: unless-stopped
+    networks:
+      - mediqueue-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_URL=http://localhost:5000
+    container_name: mediqueue-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - mediqueue-network
+
+  patient-portal:
+    build:
+      context: ./patient-portal
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_URL=http://localhost:5000
+    container_name: mediqueue-patient-portal
+    ports:
+      - "5174:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - mediqueue-network
+
+networks:
+  mediqueue-network:
+    driver: bridge
+
+volumes:
+  mongo-data:
+  redis-data:
