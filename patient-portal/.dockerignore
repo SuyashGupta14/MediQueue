@@ -7,4 +7,3 @@ npm-debug.log
 .gitignore
 README.md
 eslint.config.js
-vite.config.js

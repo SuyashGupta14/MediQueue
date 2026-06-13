@@ -1,10 +1,10 @@
 # Stage 1: Build patient-portal static files
-FROM node:20-alpine AS build
+FROM node:20-slim AS build
 
 WORKDIR /usr/src/app
 
-COPY package*.json ./
-RUN npm ci
+COPY package.json ./
+RUN npm install
 
 COPY . .
 

@@ -41,11 +41,11 @@ const seedDatabase = async () => {
         console.log('🏥 Creating Clinic Owner (Dr. Smith)...');
 
         // First create the clinic owner user
-        const drSmit = await User.create({
+        const drSmith = await User.create({
             username: 'Dr. Smith',
-            email: 'dr.smit@mediqueue.com',
+            email: 'vaibhavsinghtomar37@gmail.com',
             password: await bcryptjs.hash('doctor123', 10),
-            role: ROLES.DOCTOR,
+            role: ROLES.CLINIC_OWNER,
             clinicId: null, // Will update after clinic is created
             isClinicOwner: true,
             status: 'ACTIVE',
@@ -59,7 +59,7 @@ const seedDatabase = async () => {
         const cityClinic = await Clinic.create({
             name: 'City Clinic',
             slug: 'city-clinic',
-            owner: drSmit._id,
+            owner: drSmith._id,
             contact: {
                 phone: '+91 98267 28392',
                 email: 'contact@cityclinic.com'
@@ -71,14 +71,14 @@ const seedDatabase = async () => {
                 pincode: '110001'
             },
             subscription: {
-                tier: 'PRO',
+                tier: 'PREMIUM',
                 status: 'ACTIVE',
                 startDate: new Date(),
                 expiryDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
                 limits: {
-                    maxDoctors: 3,
-                    maxReceptionists: 5,
-                    maxTokensPerMonth: 1000
+                    maxDoctors: 10,
+                    maxReceptionists: 15,
+                    maxTokensPerMonth: 5000
                 }
             },
             usage: {
@@ -169,7 +169,18 @@ const seedDatabase = async () => {
             isVerified: true,
             phone: '+91 98765 44444'
         });
-        console.log('  ✓ Alice and Bob created\n');
+
+        const vaibhev = await User.create({
+            username: 'Vaibhev S Tomar',
+            email: 'vaibhev.s.tomar@gmail.com',
+            password: await bcryptjs.hash('patient123', 10),
+            role: ROLES.PATIENT,
+            clinicId: null,
+            status: 'ACTIVE',
+            isVerified: true,
+            phone: '+91 78802 88799'
+        });
+        console.log('  ✓ Alice, Bob, and Vaibhev created\n');
 
         // ========================================
         // Summary
@@ -185,7 +196,7 @@ const seedDatabase = async () => {
         console.log('   Role: Can manage entire platform\n');
 
         console.log('🏥 CLINIC OWNER (City Clinic):');
-        console.log('   Email: dr.smit@mediqueue.com');
+        console.log('   Email: vaibhavsinghtomar37@gmail.com');
         console.log('   Password: doctor123');
         console.log('   Role: Owns clinic, can add doctors/receptionists\n');
 
@@ -202,6 +213,7 @@ const seedDatabase = async () => {
         console.log('👤 PATIENTS:');
         console.log('   alice@mediqueue.com / patient123');
         console.log('   bob@mediqueue.com / patient123');
+        console.log('   vaibhev.s.tomar@gmail.com / patient123');
         console.log('   Note: Patients can also track via link without login\n');
 
         console.log('═══════════════════════════════════════════════════════');
