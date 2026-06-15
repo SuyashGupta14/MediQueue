@@ -25,6 +25,8 @@ import clinicDiscoveryRoutes from './routes/clinicDiscoveryRoutes.js';
 import reviewRoutes from './routes/reviewRoutes.js';
 import appointmentRequestRoutes from './routes/appointmentRequestRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
+import helmet from 'helmet';
+import { apiRateLimiter } from './middlewares/rateLimiter.js';
 
 dotenv.config();
 
@@ -56,9 +58,15 @@ app.use(cors({
     },
     credentials: true,
 }));
+// Secure HTTP headers
+app.use(helmet());
+
 // Webhook route MUST come before express.json() — it needs the raw body
 // for Razorpay HMAC signature verification
 app.use('/api/webhooks', webhookRoutes);
+
+// Apply global rate limiting to all API endpoints except webhooks
+app.use('/api', apiRateLimiter);
 
 app.use(express.json());
 app.use(cookieParser());

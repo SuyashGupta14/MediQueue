@@ -1,5 +1,6 @@
 import Clinic from '../../models/clinicModel.js';
 import mongoose from 'mongoose';
+import { clearDiscoveryCache } from '../../services/cache/discoveryCacheService.js';
 
 /**
  * Get Simple Clinic Details
@@ -68,6 +69,9 @@ export const suspendClinic = async (req, res) => {
         clinic.isActive = false;
         await clinic.save();
 
+        // Invalidate discovery cache
+        clearDiscoveryCache();
+
         return res.status(200).json({
             success: true,
             message: 'Clinic suspended successfully',
@@ -112,6 +116,9 @@ export const removeClinic = async (req, res) => {
         clinic.subscription.expiryDate = new Date();
         await clinic.save();
 
+        // Invalidate discovery cache
+        clearDiscoveryCache();
+
         return res.status(200).json({
             success: true,
             message: 'Clinic removed successfully',
@@ -151,6 +158,9 @@ export const activateClinic = async (req, res) => {
 
         clinic.isActive = true;
         await clinic.save();
+
+        // Invalidate discovery cache
+        clearDiscoveryCache();
 
         return res.status(200).json({
             success: true,

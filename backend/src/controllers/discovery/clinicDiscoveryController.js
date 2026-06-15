@@ -1,6 +1,7 @@
 import Clinic from '../../models/clinicModel.js';
 import User from '../../models/userModel.js';
 import Review from '../../models/reviewModel.js';
+import { getRedisClient } from '../../config/redisConfig.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/discover/clinics
@@ -19,6 +20,20 @@ export const searchClinics = async (req, res) => {
             page = 1,
             limit = 12
         } = req.query;
+
+        const cacheKey = `discovery:search:${q || ''}:${city || ''}:${treatment || ''}:${minRating || ''}:${lat || ''}:${lng || ''}:${radiusKm || ''}:${page}:${limit}`;
+
+        const redis = getRedisClient();
+        if (redis) {
+            try {
+                const cached = await redis.get(cacheKey);
+                if (cached) {
+                    return res.status(200).json(JSON.parse(cached));
+                }
+            } catch (err) {
+                console.warn('Redis read error in searchClinics:', err.message);
+            }
+        }
 
         let useGeo = false;
         let latitude = null;
@@ -193,7 +208,7 @@ export const searchClinics = async (req, res) => {
         const clinics = results[0]?.data || [];
         const total = results[0]?.metadata[0]?.total || 0;
 
-        res.status(200).json({
+        const responseData = {
             success: true,
             data: {
                 clinics,
@@ -203,7 +218,17 @@ export const searchClinics = async (req, res) => {
                     pages: Math.ceil(total / safeLimit)
                 }
             }
-        });
+        };
+
+        if (redis) {
+            try {
+                await redis.set(cacheKey, JSON.stringify(responseData), { EX: 300 }); // Cache search for 5 minutes
+            } catch (err) {
+                console.warn('Redis write error in searchClinics:', err.message);
+            }
+        }
+
+        res.status(200).json(responseData);
 
     } catch (error) {
         console.error('Search clinics error:', error);
@@ -305,14 +330,39 @@ export const getClinicReviews = async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 export const getDistinctTreatments = async (req, res) => {
     try {
+        const redis = getRedisClient();
+        if (redis) {
+            try {
+                const cached = await redis.get('discovery:treatments');
+                if (cached) {
+                    return res.status(200).json({
+                        success: true,
+                        data: JSON.parse(cached)
+                    });
+                }
+            } catch (err) {
+                console.warn('Redis read error in getDistinctTreatments:', err.message);
+            }
+        }
+
         const treatments = await Clinic.distinct('treatments', {
             isActive: true,
             isPubliclyListed: true
         });
 
+        const sortedTreatments = treatments.sort();
+
+        if (redis) {
+            try {
+                await redis.set('discovery:treatments', JSON.stringify(sortedTreatments), { EX: 86400 }); // 24 hours
+            } catch (err) {
+                console.warn('Redis write error in getDistinctTreatments:', err.message);
+            }
+        }
+
         res.status(200).json({
             success: true,
-            data: treatments.sort()
+            data: sortedTreatments
         });
 
     } catch (error) {
@@ -327,14 +377,39 @@ export const getDistinctTreatments = async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 export const getDistinctCities = async (req, res) => {
     try {
+        const redis = getRedisClient();
+        if (redis) {
+            try {
+                const cached = await redis.get('discovery:cities');
+                if (cached) {
+                    return res.status(200).json({
+                        success: true,
+                        data: JSON.parse(cached)
+                    });
+                }
+            } catch (err) {
+                console.warn('Redis read error in getDistinctCities:', err.message);
+            }
+        }
+
         const cities = await Clinic.distinct('address.city', {
             isActive: true,
             isPubliclyListed: true
         });
 
+        const sortedCities = cities.sort();
+
+        if (redis) {
+            try {
+                await redis.set('discovery:cities', JSON.stringify(sortedCities), { EX: 86400 }); // 24 hours
+            } catch (err) {
+                console.warn('Redis write error in getDistinctCities:', err.message);
+            }
+        }
+
         res.status(200).json({
             success: true,
-            data: cities.sort()
+            data: sortedCities
         });
 
     } catch (error) {

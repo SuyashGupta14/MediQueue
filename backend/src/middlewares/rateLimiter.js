@@ -22,3 +22,15 @@ export const signupRateLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
 });
+
+// General API rate limiter for standard endpoints: 200 requests per 15 minutes per IP
+export const apiRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 200,
+    message: {
+        success: false,
+        message: 'Too many requests from this IP. Please try again after 15 minutes.'
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
