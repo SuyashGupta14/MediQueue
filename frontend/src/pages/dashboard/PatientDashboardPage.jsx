@@ -53,7 +53,8 @@ export const PatientDashboardPage = () => {
     try {
       const response = await tokenService.cancelToken(
         tokenData.token.tokenId,
-        cancelReason
+        cancelReason,
+        'patient'
       );
       if (response.success) {
         setShowCancelModal(false);

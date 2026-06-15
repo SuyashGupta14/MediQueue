@@ -99,14 +99,25 @@ export const endConsultation = async (req, res) => {
 
     // Step 2: Mark the current token as COMPLETED with end time
     const endTime = new Date();
-    const completedToken = await Token.findByIdAndUpdate(
-      tokenId,
+    const completedToken = await Token.findOneAndUpdate(
+      {
+        _id: tokenId,
+        status: TOKEN_STATUS.IN_PROGRESS
+      },
       {
         status: TOKEN_STATUS.COMPLETED,
         actualEndTime: endTime,
       },
       { new: true, session }
     );
+
+    if (!completedToken) {
+      await session.abortTransaction();
+      return res.status(409).json({
+        success: false,
+        message: "Consultation was already completed or is not in progress",
+      });
+    }
 
     if (!completedToken.actualStartTime) {
       throw new Error("Token has no actualStartTime");

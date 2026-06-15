@@ -30,6 +30,33 @@ import { apiRateLimiter } from './middlewares/rateLimiter.js';
 
 dotenv.config();
 
+// Startup Environment Validation
+const criticalEnvVars = ['MONGO_URI', 'TOKEN_SECRET'];
+const missingCritical = criticalEnvVars.filter(ev => !process.env[ev]);
+
+if (missingCritical.length > 0) {
+    console.error(`\n❌ FATAL: Missing critical environment variables: ${missingCritical.join(', ')}`);
+    console.error('The application cannot boot up. Please define these variables in your .env configuration.\n');
+    process.exit(1);
+}
+
+const optionalConfigs = {
+    REDIS_URL: 'Redis URL (caching disabled, falling back to MongoDB)',
+    GOOGLE_CLIENT_ID: 'Google Client ID (Google OAuth will be disabled)',
+    RAZORPAY_KEY_ID: 'Razorpay Key ID (payments and subscription orders will fail)',
+    SMTP_USER: 'SMTP Email Username (emails will operate in Simulated Log-Only mode)'
+};
+
+console.log('\n⚙️  Verifying environment variables:');
+Object.entries(optionalConfigs).forEach(([envVar, description]) => {
+    if (!process.env[envVar]) {
+        console.warn(`⚠️  Warning: [${envVar}] is missing. ${description}.`);
+    } else {
+        console.log(`✅ [${envVar}] is successfully configured.`);
+    }
+});
+console.log('');
+
 const app = express();
 const httpServer = createServer(app);
 const PORT = process.env.PORT || 5000;

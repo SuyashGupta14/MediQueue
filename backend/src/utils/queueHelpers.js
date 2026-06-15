@@ -1,4 +1,4 @@
-import Token, { TOKEN_STATUS } from '../../models/tokenModel.js';
+import Token, { TOKEN_STATUS } from '../models/tokenModel.js';
 import mongoose from 'mongoose';
 
 /**
