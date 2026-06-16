@@ -58,6 +58,9 @@ Object.entries(optionalConfigs).forEach(([envVar, description]) => {
 console.log('');
 
 const app = express();
+
+// Trust the reverse proxy (required for Railway & express-rate-limit)
+app.set('trust proxy', 1);
 const httpServer = createServer(app);
 const PORT = process.env.PORT || 5000;
 
