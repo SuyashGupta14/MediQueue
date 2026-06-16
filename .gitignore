@@ -48,3 +48,6 @@ Thumbs.db
 .cache/
 
 ROADMAP.md
+
+# Load Testing
+k6-test.js
