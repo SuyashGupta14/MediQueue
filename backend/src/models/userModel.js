@@ -121,5 +121,9 @@ const userSchema = new mongoose.Schema({
     timestamps: true
 });
 
+// Optimize multi-clinic queries by indexing clinicId and compound roles
+userSchema.index({ clinicId: 1 });
+userSchema.index({ role: 1, clinicId: 1 });
+
 const User = mongoose.model('User', userSchema);
 export default User;

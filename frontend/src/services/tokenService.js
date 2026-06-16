@@ -37,9 +37,10 @@ export const tokenService = {
     }
   },
 
-  cancelToken: async (tokenId, cancelReason = '') => {
+  cancelToken: async (tokenId, cancelReason = '', role = 'receptionist') => {
     try {
-      const response = await axiosInstance.patch(`/api/receptionist/tokens/${tokenId}/cancel`, {
+      const prefix = role.toLowerCase();
+      const response = await axiosInstance.patch(`/api/${prefix}/tokens/${tokenId}/cancel`, {
         cancelReason
       });
       return response.data;

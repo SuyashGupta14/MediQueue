@@ -1,5 +1,6 @@
 import Clinic, { SUBSCRIPTION_TIERS, SUBSCRIPTION_STATUS } from '../../models/clinicModel.js';
 import mongoose from 'mongoose';
+import { clearDiscoveryCache } from '../../services/cache/discoveryCacheService.js';
 
 /**
  * Edit Clinic Details
@@ -132,6 +133,9 @@ export const editClinicDetails = async (req, res) => {
 
         // Save changes
         await clinic.save();
+
+        // Invalidate the discovery cache
+        clearDiscoveryCache();
 
         // Populate owner info for response
         await clinic.populate('owner', 'username email phone');

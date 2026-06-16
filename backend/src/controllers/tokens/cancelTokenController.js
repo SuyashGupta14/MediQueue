@@ -78,10 +78,6 @@ export const cancelToken = async (req, res) => {
       today.getDate() + 1
     );
 
-    const now = new Date();
-
-
-
     if (token.tokenDate < tokenDateStart || token.tokenDate >= tokenDateEnd) {
       await session.abortTransaction();
       return res.status(400).json({
