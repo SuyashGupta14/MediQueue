@@ -8,14 +8,12 @@ RUN npm install
 
 COPY . .
 
-# Set up build arguments for environment variables
-ARG VITE_API_URL=http://localhost:5000
-ARG VITE_GOOGLE_CLIENT_ID
-ARG VITE_GOOGLE_MAPS_API_KEY
-
-ENV VITE_API_URL=$VITE_API_URL
-ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
-ENV VITE_GOOGLE_MAPS_API_KEY=$VITE_GOOGLE_MAPS_API_KEY
+# Write a .env file from Railway's runtime environment variables so Vite
+# picks them up at build time. ARG/--build-arg is not used because Railway
+# exposes variables as plain environment variables, not Docker build args.
+RUN echo "VITE_API_URL=${VITE_API_URL:-http://localhost:5000}" > .env && \
+    echo "VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID}" >> .env && \
+    echo "VITE_GOOGLE_MAPS_API_KEY=${VITE_GOOGLE_MAPS_API_KEY}" >> .env
 
 RUN npm run build
 
