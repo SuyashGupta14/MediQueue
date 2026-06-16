@@ -1,0 +1,35 @@
+name: Deploy Backend to AWS EC2
+
+# This workflow triggers automatically whenever you push code to the 'main' branch.
+on:
+  push:
+    branches:
+      - main
+    # Only run this if backend code or docker files change
+    paths:
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - 'docker-compose.dev.yml'
+
+jobs:
+  deploy:
+    name: Deploy to EC2
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: SSH into EC2 and Deploy
+        # We use a pre-built GitHub Action to securely SSH into your server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          # These commands run directly on your AWS EC2 server
+          script: |
+            cd MediQueue
+            
+            # Pull the latest code you just pushed to GitHub
+            git pull origin main
+            
+            # Rebuild and restart the backend container in the background
+            docker compose up --build -d backend
