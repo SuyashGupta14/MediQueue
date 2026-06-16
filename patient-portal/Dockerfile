@@ -8,12 +8,13 @@ RUN npm install
 
 COPY . .
 
-# Set up build arguments for environment variables
-ARG VITE_API_URL=http://localhost:5000
+# Declare ARG without a default so Railway's injected build-arg value is used.
+# If not provided (e.g. local builds), fall back to localhost.
+ARG VITE_API_URL
+ENV VITE_API_URL=${VITE_API_URL:-http://localhost:5000}
 
-ENV VITE_API_URL=$VITE_API_URL
-
-RUN npm run build
+RUN echo "Building with VITE_API_URL=${VITE_API_URL}" && \
+    npm run build
 
 # Stage 2: Serve static files with Nginx
 FROM nginx:stable-alpine
