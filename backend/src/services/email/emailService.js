@@ -1,63 +1,86 @@
-import nodemailer from 'nodemailer';
+// import nodemailer from 'nodemailer';
 
 /**
- * Email Service using Nodemailer
- * Creates transporter lazily to ensure env variables are loaded
+ * Email Service
+ * Previously used Nodemailer/SMTP — switched to Brevo HTTP API
+ * because Render (and Railway) block outbound SMTP ports.
+ * Old SMTP code is commented out below for reference.
  */
 
-let transporter = null;
+// ─── BREVO HTTP API SENDER ────────────────────────────────────────────────────
+/**
+ * Sends an email via Brevo's HTTP API (port 443 — never blocked by hosting).
+ * @param {object} mailOptions - Same shape as nodemailer mailOptions
+ * @returns {{ messageId: string }}
+ */
+const sendBrevoEmail = async (mailOptions) => {
+    const apiKey = process.env.BREVO_API_KEY;
 
-// Get or create transporter (lazy initialization)
-const getTransporter = () => {
-    if (transporter) return transporter;
-
-    const smtpUser = process.env.SMTP_USER?.trim();
-    const smtpPass = process.env.SMTP_PASS?.trim();
-
-    if (!smtpUser || !smtpPass) {
+    if (!apiKey) {
+        // Fallback: simulate email in console when API key is missing (local dev)
         console.warn('\n==================================================');
-        console.warn('⚠️  [SMTP] Credentials missing or empty.');
+        console.warn('⚠️  [Brevo] BREVO_API_KEY missing.');
         console.warn('⚠️  Email sending will be SIMULATED (logged to console).');
         console.warn('==================================================\n');
-
-        // Return a mock transporter that simulates sending by logging to the console
-        transporter = {
-            sendMail: async (mailOptions) => {
-                console.log('\n==================================================');
-                console.log('📧 [SIMULATED EMAIL DELIVERY]');
-                console.log(`From:    ${mailOptions.from}`);
-                console.log(`To:      ${mailOptions.to}`);
-                console.log(`Subject: ${mailOptions.subject}`);
-                console.log('--------------------------------------------------');
-                // Output raw text or HTML preview
-                console.log(mailOptions.html || mailOptions.text);
-                console.log('==================================================\n');
-
-                return {
-                    messageId: `simulated-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`
-                };
-            }
-        };
-        return transporter;
+        console.log('📧 [SIMULATED EMAIL DELIVERY]');
+        console.log(`From:    ${mailOptions.from}`);
+        console.log(`To:      ${mailOptions.to}`);
+        console.log(`Subject: ${mailOptions.subject}`);
+        console.log(mailOptions.html || mailOptions.text);
+        return { messageId: `simulated-${Date.now()}` };
     }
 
-    console.log('Creating email transporter...');
-    console.log('SMTP_HOST:', process.env.SMTP_HOST || 'smtp.gmail.com');
-    console.log('SMTP_USER:', smtpUser);
-    console.log('SMTP_PASS length:', smtpPass.length);
+    // Parse "Name <email>" format from nodemailer-style `from` field
+    const fromMatch = mailOptions.from.match(/^"?([^"<]+)"?\s*<([^>]+)>$/);
+    const senderName  = fromMatch ? fromMatch[1].trim() : 'MediQ';
+    const senderEmail = fromMatch ? fromMatch[2].trim() : process.env.SMTP_USER;
 
-    transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST || 'smtp.gmail.com',
-        port: parseInt(process.env.SMTP_PORT) || 587,
-        secure: process.env.SMTP_SECURE === 'true',
-        auth: {
-            user: smtpUser,
-            pass: smtpPass
-        }
+    const body = {
+        sender:      { name: senderName, email: senderEmail },
+        to:          [{ email: mailOptions.to }],
+        subject:     mailOptions.subject,
+        htmlContent: mailOptions.html || `<p>${mailOptions.text}</p>`
+    };
+
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method:  'POST',
+        headers: {
+            'api-key':      apiKey,
+            'Content-Type': 'application/json',
+            'Accept':       'application/json'
+        },
+        body: JSON.stringify(body)
     });
 
-    return transporter;
+    if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`Brevo API error ${response.status}: ${errText}`);
+    }
+
+    const data = await response.json();
+    return { messageId: data.messageId || `brevo-${Date.now()}` };
 };
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ─── OLD NODEMAILER / SMTP CODE (commented out — kept for reference) ──────────
+// let transporter = null;
+// const getTransporter = () => {
+//     if (transporter) return transporter;
+//     const smtpUser = process.env.SMTP_USER?.trim();
+//     const smtpPass = process.env.SMTP_PASS?.trim();
+//     if (!smtpUser || !smtpPass) {
+//         transporter = { sendMail: async (opts) => { console.log('[SIMULATED]', opts.subject); return { messageId: 'sim' }; } };
+//         return transporter;
+//     }
+//     transporter = nodemailer.createTransport({
+//         host: process.env.SMTP_HOST || 'smtp.gmail.com',
+//         port: parseInt(process.env.SMTP_PORT) || 587,
+//         secure: process.env.SMTP_SECURE === 'true',
+//         auth: { user: smtpUser, pass: smtpPass }
+//     });
+//     return transporter;
+// };
+// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * Send verification email to new clinic owner
@@ -118,8 +141,9 @@ export const sendVerificationEmail = async (email, token, ownerName) => {
     };
 
     try {
-        const emailTransporter = getTransporter();
-        const info = await emailTransporter.sendMail(mailOptions);
+        // const emailTransporter = getTransporter();
+        // const info = await emailTransporter.sendMail(mailOptions);
+        const info = await sendBrevoEmail(mailOptions);
         console.log('✅ Verification email sent:', info.messageId);
         return { success: true, messageId: info.messageId };
     } catch (error) {
@@ -171,8 +195,9 @@ export const sendWelcomeEmail = async (email, ownerName, clinicName) => {
     };
 
     try {
-        const emailTransporter = getTransporter();
-        await emailTransporter.sendMail(mailOptions);
+        // const emailTransporter = getTransporter();
+        // await emailTransporter.sendMail(mailOptions);
+        await sendBrevoEmail(mailOptions);
         return { success: true };
     } catch (error) {
         console.error('Welcome email error:', error);
@@ -227,8 +252,9 @@ export const sendInvitationEmail = async ({ to, name, role, clinicName, tempPass
             </div>  `
     };
     try {
-        const emailTransporter = getTransporter();
-        const info = await emailTransporter.sendMail(mailOptions);
+        // const emailTransporter = getTransporter();
+        // const info = await emailTransporter.sendMail(mailOptions);
+        const info = await sendBrevoEmail(mailOptions);
         console.log('✅Invitation email sent:', info.messageId);
         return { success: true, messageId: info.messageId };
     } catch (error) {
@@ -291,8 +317,9 @@ export const sendTrackingLinkEmail = async ({ to, patientName, tokenNumber, trac
         `
     };
     try {
-        const emailTransporter = getTransporter();
-        const info = await emailTransporter.sendMail(mailOptions);
+        // const emailTransporter = getTransporter();
+        // const info = await emailTransporter.sendMail(mailOptions);
+        const info = await sendBrevoEmail(mailOptions);
         console.log('✅ Tracking link email sent:', info.messageId);
         return { success: true, messageId: info.messageId };
     } catch (error) {
@@ -361,8 +388,9 @@ export const sendPatientVerificationEmail = async (email, token, patientName) =>
     };
 
     try {
-        const emailTransporter = getTransporter();
-        const info = await emailTransporter.sendMail(mailOptions);
+        // const emailTransporter = getTransporter();
+        // const info = await emailTransporter.sendMail(mailOptions);
+        const info = await sendBrevoEmail(mailOptions);
         console.log('✅ Patient verification email sent:', info.messageId);
         return { success: true, messageId: info.messageId };
     } catch (error) {
@@ -419,8 +447,9 @@ export const sendResetPasswordEmail = async (email, otp, name) => {
     console.log('OTP Code:', otp);
 
     try {
-        const emailTransporter = getTransporter();
-        const info = await emailTransporter.sendMail(mailOptions);
+        // const emailTransporter = getTransporter();
+        // const info = await emailTransporter.sendMail(mailOptions);
+        const info = await sendBrevoEmail(mailOptions);
         console.log('✅ Reset password OTP email sent:', info.messageId);
         return { success: true, messageId: info.messageId };
     } catch (error) {
@@ -477,8 +506,9 @@ export const sendPatientResetPasswordEmail = async (email, otp, name) => {
     console.log('OTP Code:', otp);
 
     try {
-        const emailTransporter = getTransporter();
-        const info = await emailTransporter.sendMail(mailOptions);
+        // const emailTransporter = getTransporter();
+        // const info = await emailTransporter.sendMail(mailOptions);
+        const info = await sendBrevoEmail(mailOptions);
         console.log('✅ Patient reset password OTP email sent:', info.messageId);
         return { success: true, messageId: info.messageId };
     } catch (error) {
@@ -542,8 +572,9 @@ export const sendSubscriptionExpiredEmail = async (email, ownerName, clinicName)
     };
 
     try {
-        const emailTransporter = getTransporter();
-        const info = await emailTransporter.sendMail(mailOptions);
+        // const emailTransporter = getTransporter();
+        // const info = await emailTransporter.sendMail(mailOptions);
+        const info = await sendBrevoEmail(mailOptions);
         console.log('✅ Subscription expired email sent:', info.messageId);
         return { success: true, messageId: info.messageId };
     } catch (error) {
@@ -609,8 +640,9 @@ export const sendSubscriptionExpiringSoonEmail = async (email, ownerName, clinic
     };
 
     try {
-        const emailTransporter = getTransporter();
-        const info = await emailTransporter.sendMail(mailOptions);
+        // const emailTransporter = getTransporter();
+        // const info = await emailTransporter.sendMail(mailOptions);
+        const info = await sendBrevoEmail(mailOptions);
         console.log(`✅ Subscription expiring soon (${daysRemaining} days) email sent:`, info.messageId);
         return { success: true, messageId: info.messageId };
     } catch (error) {
